@@ -12,6 +12,40 @@ import StatCardPremium from '../../components/StatCardPremium';
 
 const EMPTY_FORM = { id: null, user_id: null, vehicle_id: null, shift_id: null, is_active: true };
 
+/**
+ * Componente detector de visibilidad para disparar carga incremental o paginación infinita en selectores desplegables.
+ * Se define en el ámbito del módulo para evitar su recreación y reconexión en cada render del componente principal.
+ */
+function ObserverItem({ onVisible }) {
+  const containerElementReference = useRef(null);
+
+  useEffect(() => {
+    const intersectionObserverInstance = new IntersectionObserver(([intersectionEntry]) => {
+      if (intersectionEntry.isIntersecting) {
+        onVisible();
+      }
+    });
+
+    if (containerElementReference.current) {
+      intersectionObserverInstance.observe(containerElementReference.current);
+    }
+
+    return () => {
+      intersectionObserverInstance.disconnect();
+    };
+  }, [onVisible]);
+
+  return (
+    <div
+      ref={containerElementReference}
+      style={{ padding: '0.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}
+    >
+      <i className="pi pi-spin pi-spinner" style={{ marginRight: '0.5rem' }} />
+      Cargando más...
+    </div>
+  );
+}
+
 export default function AssignmentsManagement() {
   const toast = useRef(null);
   
@@ -128,24 +162,6 @@ export default function AssignmentsManagement() {
   const onVehiclesShow = () => { if (vehiclesState.items.length === 0) loadVehiclesPage(1); };
   const onShiftsShow = () => { if (shiftsState.items.length === 0) loadShiftsPage(1); };
 
-  const ObserverItem = ({ onVisible }) => {
-    const ref = useRef(null);
-    useEffect(() => {
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) {
-          onVisible();
-        }
-      });
-      if (ref.current) observer.observe(ref.current);
-      return () => observer.disconnect();
-    }, [onVisible]);
-    return (
-      <div ref={ref} style={{ padding: '0.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <i className="pi pi-spin pi-spinner" style={{ marginRight: '0.5rem' }} />
-        Cargando más...
-      </div>
-    );
-  };
 
   const driverValueTemplate = (option, props) => {
     if (option && !option.isLoader) return <div>{option.name}</div>;
