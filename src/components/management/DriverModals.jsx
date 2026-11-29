@@ -3,6 +3,7 @@ import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
 import { InputSwitch } from 'primereact/inputswitch';
 
+import { formatDateMedium } from '../../utils/dateUtils';
 export default function DriverModals({
   selected,
   setSelected,
@@ -199,9 +200,7 @@ export default function DriverModals({
                   Fecha de Registro:
                 </span>
                 <strong style={{ color: "var(--ink-900)" }}>
-                  {new Date(selected.created_at).toLocaleDateString("es-ES", {
-                    dateStyle: "medium",
-                  })}
+                  {formatDateMedium(selected.created_at)}
                 </strong>
               </div>
             </div>
@@ -243,8 +242,8 @@ export default function DriverModals({
                 <InputText
                   id="name"
                   value={editForm.name || ""}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, name: e.target.value })
+                  onChange={(changeEvent) =>
+                    setEditForm({ ...editForm, name: changeEvent.target.value })
                   }
                   className="w-full"
                 />
@@ -259,8 +258,8 @@ export default function DriverModals({
                 <InputText
                   id="email"
                   value={editForm.email || ""}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, email: e.target.value })
+                  onChange={(changeEvent) =>
+                    setEditForm({ ...editForm, email: changeEvent.target.value })
                   }
                   className="w-full"
                 />
@@ -276,8 +275,8 @@ export default function DriverModals({
                   id="password"
                   type="password"
                   value={editForm.password || ""}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, password: e.target.value })
+                  onChange={(changeEvent) =>
+                    setEditForm({ ...editForm, password: changeEvent.target.value })
                   }
                   className="w-full"
                   placeholder="Dejar vacío para no cambiar"
@@ -293,8 +292,8 @@ export default function DriverModals({
                 <InputSwitch
                   id="is_active"
                   checked={editForm.is_active || false}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, is_active: e.value })
+                  onChange={(changeEvent) =>
+                    setEditForm({ ...editForm, is_active: changeEvent.value })
                   }
                 />
               </div>
@@ -418,8 +417,8 @@ export default function DriverModals({
               <InputText
                 id="createName"
                 value={createForm.name || ""}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, name: e.target.value })
+                onChange={(changeEvent) =>
+                  setCreateForm({ ...createForm, name: changeEvent.target.value })
                 }
                 className="w-full"
                 placeholder="Nombre completo"
@@ -435,8 +434,8 @@ export default function DriverModals({
               <InputText
                 id="createEmail"
                 value={createForm.email || ""}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, email: e.target.value })
+                onChange={(changeEvent) =>
+                  setCreateForm({ ...createForm, email: changeEvent.target.value })
                 }
                 className="w-full"
                 placeholder="correo@example.com"
@@ -453,8 +452,8 @@ export default function DriverModals({
                 id="createPassword"
                 type="password"
                 value={createForm.password || ""}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, password: e.target.value })
+                onChange={(changeEvent) =>
+                  setCreateForm({ ...createForm, password: changeEvent.target.value })
                 }
                 className="w-full"
                 placeholder="Mínimo 8 caracteres"
@@ -470,8 +469,8 @@ export default function DriverModals({
               <InputSwitch
                 id="createActive"
                 checked={createForm.is_active || false}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, is_active: e.value })
+                onChange={(changeEvent) =>
+                  setCreateForm({ ...createForm, is_active: changeEvent.value })
                 }
               />
             </div>

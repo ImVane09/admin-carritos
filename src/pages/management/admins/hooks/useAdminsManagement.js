@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   fetchAdmins,
   createUserAdmin,
@@ -11,11 +11,12 @@ import {
   DEFAULT_STATS,
   ADMIN_STATUS_FILTER,
   ADMIN_PAGINATION_CONFIG,
-  SEARCH_DEBOUNCE_DELAY_MS,
   MIN_PASSWORD_LENGTH,
   TOAST_SEVERITY,
 } from "../constants/adminConstants";
 
+import { getApiErrorMessage } from "../../../../utils/apiError";
+import { usePaginatedList } from "../../../../hooks/usePaginatedList";
 /**
  * Hook personalizado para encapsular toda la lógica de estado, sincronización con API
  * y operaciones CRUD para la gestión de administradores.
@@ -25,14 +26,25 @@ export function useAdminsManagement(externalToastRef = null) {
   const toastRef = externalToastRef || internalToastRef;
 
   // Estados de datos y paginación
-  const [adminsList, setAdminsList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(ADMIN_STATUS_FILTER.ALL);
-  const [currentPage, setCurrentPage] = useState(ADMIN_PAGINATION_CONFIG.DEFAULT_PAGE);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState(DEFAULT_STATS);
+  const {
+    items: adminsList,
+    totalRecords,
+    loading,
+    globalStats,
+    page: currentPage,
+    setPage: setCurrentPage,
+    searchQuery,
+    setSearchQuery,
+    reload: loadAdmins,
+  } = usePaginatedList({
+    fetchPage: fetchAdmins,
+    filters: { status: statusFilter },
+    toastRef,
+    loadErrorMessage: "No se pudieron cargar los administradores desde el servidor.",
+    pageSize: ADMIN_PAGINATION_CONFIG.DEFAULT_PAGE_SIZE,
+    initialStats: DEFAULT_STATS,
+  });
   const [permissionsList, setPermissionsList] = useState([]);
 
   // Estados de modales y operaciones
@@ -43,17 +55,6 @@ export function useAdminsManagement(externalToastRef = null) {
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [createForm, setCreateForm] = useState(DEFAULT_CREATE_FORM_STATE);
-
-  // Se aplica un debounce a la búsqueda para no saturar al backend en cada tecla pulsada.
-  // Además, se reinicia la paginación a la primera página ante cualquier nuevo término.
-  useEffect(() => {
-    const debounceTimer = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-      setCurrentPage(ADMIN_PAGINATION_CONFIG.DEFAULT_PAGE);
-    }, SEARCH_DEBOUNCE_DELAY_MS);
-
-    return () => clearTimeout(debounceTimer);
-  }, [searchQuery]);
 
   // Carga inicial del catálogo global de permisos
   useEffect(() => {
@@ -66,47 +67,6 @@ export function useAdminsManagement(externalToastRef = null) {
         setPermissionsList([]);
       });
   }, []);
-
-  const loadAdmins = useCallback(
-    async (pageNumber = currentPage) => {
-      setLoading(true);
-      try {
-        const responsePayload = await fetchAdmins({
-          per_page: ADMIN_PAGINATION_CONFIG.DEFAULT_PAGE_SIZE,
-          page: pageNumber,
-          search: debouncedQuery,
-          status: statusFilter,
-        });
-
-        setAdminsList(responsePayload?.data || []);
-        setTotalRecords(responsePayload?.total || 0);
-
-        if (responsePayload?.total_inactivos !== undefined) {
-          setGlobalStats({
-            inactive: responsePayload.total_inactivos || 0,
-            deleted: responsePayload.total_eliminados || 0,
-            total: responsePayload.total_registrados || 0,
-          });
-        }
-      } catch (errorLoading) {
-        console.error("Error al cargar administradores desde el servidor:", errorLoading);
-        toastRef.current?.show({
-          severity: TOAST_SEVERITY.ERROR,
-          summary: "Error",
-          detail: "No se pudieron cargar los administradores desde el servidor.",
-        });
-        setAdminsList([]);
-        setTotalRecords(0);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [currentPage, debouncedQuery, statusFilter, toastRef]
-  );
-
-  useEffect(() => {
-    loadAdmins(currentPage);
-  }, [loadAdmins, currentPage]);
 
   const handleStatusFilterChange = (selectedStatus) => {
     setStatusFilter(selectedStatus);
@@ -235,7 +195,7 @@ export function useAdminsManagement(externalToastRef = null) {
       toastRef.current?.show({
         severity: TOAST_SEVERITY.ERROR,
         summary: "Error al actualizar",
-        detail: errorSave.response?.data?.error || "Error en el servidor",
+        detail: getApiErrorMessage(errorSave, "Error en el servidor"),
       });
     } finally {
       setIsSubmitting(false);
@@ -287,7 +247,7 @@ export function useAdminsManagement(externalToastRef = null) {
       toastRef.current?.show({
         severity: TOAST_SEVERITY.ERROR,
         summary: "Error al crear",
-        detail: errorCreate.response?.data?.error || "Error en el servidor",
+        detail: getApiErrorMessage(errorCreate, "Error en el servidor"),
       });
     } finally {
       setIsSubmitting(false);
@@ -339,7 +299,7 @@ export function useAdminsManagement(externalToastRef = null) {
         severity: TOAST_SEVERITY.ERROR,
         summary: "Error",
         detail:
-          errorDelete.response?.data?.error || "No se pudo eliminar al administrador",
+          getApiErrorMessage(errorDelete, "No se pudo eliminar al administrador"),
       });
     } finally {
       setIsSubmitting(false);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
 import { DetailModal, DetailField } from "../../components/ui/DetailModal";
 import { Button } from 'primereact/button';
@@ -18,6 +18,8 @@ import CustomDataTable from "../../components/ui/CustomDataTable";
 import ManagementActionButtons from "../../components/management/ManagementActionButtons";
 import { fetchDestinations, createDestination, updateDestination, deleteDestination } from '../../services/adminService';
 
+import { getApiErrorMessage } from '../../utils/apiError';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
 const DEFAULT_CENTER = [-0.9525, -80.7450];
 
 const EMPTY_FORM = {
@@ -46,64 +48,44 @@ function formatCoordinate(value) {
   return Number.isFinite(parsed) ? parsed.toFixed(6) : '—';
 }
 
+const INITIAL_DESTINATION_STATS = { inactive: 0, deleted: 0, total: 0 };
+
+function normalizeValidDestinations(destinationRows) {
+  return destinationRows
+    .map(normalizeDestination)
+    .filter((destination) => Number.isFinite(destination.latitude) && Number.isFinite(destination.longitude));
+}
+
 export default function DestinationsManagement() {
   const toast = useRef(null);
-  const [destinations, setDestinations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(null);
-  const [page, setPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ inactive: 0, deleted: 0, total: 0 });
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(query);
-      setPage(1);
-    }, 500);
-    return () => clearTimeout(handler);
-  }, [query]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadData = async (pageNumber = page) => {
-    setLoading(true);
-
-    try {
-      const result = await fetchDestinations({ per_page: 10, page: pageNumber, search: debouncedQuery, status: statusFilter });
-      const dataArray = result?.data || [];
-      const normalized = dataArray.map(normalizeDestination).filter((destination) =>
-        Number.isFinite(destination.latitude) && Number.isFinite(destination.longitude)
-      );
-
-      setDestinations(normalized);
-      setTotalRecords(result?.total || 0);
-      if (result?.total_inactivos !== undefined) {
-        setGlobalStats({
-          inactive: result.total_inactivos || 0,
-          deleted: result.total_eliminados || 0,
-          total: result.total_registrados || 0,
-        });
-      }
-    } catch (err) {
-      console.error('Error al cargar destinos:', err);
-      setDestinations([]);
-      setTotalRecords(0);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(page);
-  }, [page, debouncedQuery, statusFilter]);
+  const {
+    items: destinations,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: query,
+    setSearchQuery: setQuery,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchDestinations,
+    filters: { status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los destinos.",
+    mapItems: normalizeValidDestinations,
+    initialStats: INITIAL_DESTINATION_STATS,
+  });
 
   const openCreate = () => {
     setForm({
@@ -192,7 +174,7 @@ export default function DestinationsManagement() {
       toast.current?.show({ 
         severity: 'error', 
         summary: 'Error', 
-        detail: err.response?.data?.error || err.response?.data?.message || 'Error al guardar destino.' 
+        detail: getApiErrorMessage(err, 'Error al guardar destino.') 
       });
     } finally {
       setIsSubmitting(false);
@@ -219,7 +201,7 @@ export default function DestinationsManagement() {
       toast.current?.show({ 
         severity: 'error', 
         summary: 'Error', 
-        detail: err.response?.data?.error || 'No se pudo eliminar el destino.' 
+        detail: getApiErrorMessage(err, 'No se pudo eliminar el destino.') 
       });
     } finally {
       setIsSubmitting(false);
@@ -279,7 +261,7 @@ export default function DestinationsManagement() {
             ]} 
             optionLabel="label"
             optionValue="value"
-            onChange={(e) => { setStatusFilter(e.value); setPage(1); }} 
+            onChange={(changeEvent) => { setStatusFilter(changeEvent.value); setPage(1); }} 
             placeholder="Filtrar por estado" 
           />
         }
@@ -407,7 +389,7 @@ export default function DestinationsManagement() {
                   <InputSwitch 
                     id="is_active" 
                     checked={form.is_active} 
-                    onChange={(e) => setForm({ ...form, is_active: e.value })} 
+                    onChange={(changeEvent) => setForm({ ...form, is_active: changeEvent.value })} 
                   />
                   <label htmlFor="is_active" style={{ marginLeft: '0.5rem', fontWeight: 'bold' }}>
                     Activo

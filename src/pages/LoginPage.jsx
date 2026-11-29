@@ -4,6 +4,7 @@ import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
 import { Password } from 'primereact/password';
 import { useAuth } from '../context/AuthContext';
+import { consumeSessionNotice } from '../utils/sessionNotice';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -13,7 +14,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(consumeSessionNotice);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (event) => {

@@ -177,7 +177,9 @@ export default function TripsHistoryTable({
   const renderStatusCell = (tripRecord) => {
     const badgeConfiguration =
       TRIP_STATUS_BADGE_CONFIG[tripRecord.state_id] || TRIP_STATUS_BADGE_CONFIG.DEFAULT;
-    const statusDisplayName = tripRecord.state?.state_name || badgeConfiguration.defaultName;
+    const statusDisplayName = badgeConfiguration.overridesServerName
+      ? badgeConfiguration.defaultName
+      : tripRecord.state?.state_name || badgeConfiguration.defaultName;
 
     return (
       <span

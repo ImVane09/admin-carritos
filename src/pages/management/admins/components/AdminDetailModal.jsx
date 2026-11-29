@@ -1,6 +1,7 @@
 import { DetailModal, DetailField } from "../../../../components/ui/DetailModal";
 import { PERMISSION_LABELS } from "../constants/adminConstants";
 
+import { formatDateShortMonth } from "../../../../utils/dateUtils";
 /**
  * Modal informativo para la inspección detallada de atributos, roles y permisos de un administrador.
  */
@@ -11,13 +12,7 @@ export default function AdminDetailModal({ selectedAdmin, onClose }) {
 
   const initialAvatarLetter = selectedAdmin?.name?.slice(0, 1).toUpperCase() || "A";
 
-  const formattedCreationDate = selectedAdmin?.created_at
-    ? new Date(selectedAdmin.created_at).toLocaleDateString("es-ES", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "-";
+  const formattedCreationDate = formatDateShortMonth(selectedAdmin?.created_at, "-");
 
   return (
     <DetailModal

@@ -8,6 +8,7 @@ export const TRIP_STATE_IDS = Object.freeze({
   COMPLETED: 3,
   IN_PROGRESS: 4,
   CANCELLED: 5,
+  EXPIRED: 6,
 });
 
 export const TRIP_STATUS_FILTER_OPTIONS = Object.freeze([
@@ -17,6 +18,7 @@ export const TRIP_STATUS_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ label: "Terminado", value: "TERMINADO" }),
   Object.freeze({ label: "En curso", value: "INICIADO" }),
   Object.freeze({ label: "Cancelado", value: "CANCELADO" }),
+  Object.freeze({ label: "Solicitud expirada", value: "EXPIRADO" }),
 ]);
 
 export const PASSENGER_STATUS_LABELS = Object.freeze({
@@ -66,6 +68,15 @@ export const TRIP_STATUS_BADGE_CONFIG = Object.freeze({
     borderLeft: "3px solid #c62828",
     icon: "pi pi-times-circle",
     defaultName: "Cancelado",
+  }),
+  [TRIP_STATE_IDS.EXPIRED]: Object.freeze({
+    backgroundColor: "#f3e5f5",
+    color: "#6a1b9a",
+    borderLeft: "3px solid #6a1b9a",
+    icon: "pi pi-hourglass",
+    defaultName: "Solicitud expirada",
+    // The server sends the raw state name ("EXPIRADO"); this state is shown with its friendly label instead.
+    overridesServerName: true,
   }),
   DEFAULT: Object.freeze({
     backgroundColor: "#f5f5f5",

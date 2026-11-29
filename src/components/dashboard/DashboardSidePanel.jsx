@@ -2,11 +2,13 @@ import { Tag } from "primereact/tag";
 import { Dropdown } from "primereact/dropdown";
 import { Button } from "primereact/button";
 
+import { formatTimeWithSeconds } from "../../utils/dateUtils";
 export default function DashboardSidePanel({
   activeDrivers,
   offlineDrivers,
   disconnectRequests,
   approvedDisconnects,
+  canManageDisconnects,
   handleApproveDisconnect,
   handleRejectDisconnect,
   shifts,
@@ -29,7 +31,7 @@ export default function DashboardSidePanel({
       }}
     >
       {/* Disconnect Requests */}
-      {disconnectRequests.length > 0 && (
+      {canManageDisconnects && disconnectRequests.length > 0 && (
         <div className="dashboard-driver-list" style={{ marginBottom: "0.5rem" }}>
           <h3
             style={{
@@ -45,9 +47,9 @@ export default function DashboardSidePanel({
             <i className="pi pi-exclamation-triangle" style={{ color: "#eab308" }} />
             Solicitudes de Desconexión
           </h3>
-          {disconnectRequests.map((req, idx) => (
+          {disconnectRequests.map((req) => (
             <div
-              key={idx}
+              key={req.driverId}
               className="dashboard-driver-item"
               style={{
                 border: "1px solid #fef08a",
@@ -78,7 +80,7 @@ export default function DashboardSidePanel({
                   icon="pi pi-check" 
                   size="small" 
                   severity="success" 
-                  onClick={() => handleApproveDisconnect(idx)} 
+                  onClick={() => handleApproveDisconnect(req.driverId)} 
                   style={{ flex: 1, padding: "0.25rem" }}
                 />
                 <Button 
@@ -86,7 +88,7 @@ export default function DashboardSidePanel({
                   size="small" 
                   severity="danger" 
                   outlined
-                  onClick={() => handleRejectDisconnect(idx)} 
+                  onClick={() => handleRejectDisconnect(req.driverId)} 
                   style={{ flex: 1, padding: "0.25rem" }}
                 />
               </div>
@@ -175,9 +177,7 @@ export default function DashboardSidePanel({
                         style={{ fontSize: "0.7rem" }}
                       />{" "}
                       {driver.location_updated_at
-                        ? new Date(
-                            driver.location_updated_at,
-                          ).toLocaleTimeString("es-ES")
+                        ? formatTimeWithSeconds(driver.location_updated_at)
                         : "en vivo"}
                     </span>
                   </div>
@@ -191,25 +191,14 @@ export default function DashboardSidePanel({
                   }}
                 >
                   <Tag
-                    value="En línea"
-                    severity="success"
+                    value={driver.vehicle?.status === "maintenance" ? "Vehículo en mantenimiento" : "En línea"}
+                    severity={driver.vehicle?.status === "maintenance" ? "warning" : "success"}
                     style={{
                       borderRadius: "0.5rem",
                       fontWeight: 700,
                       padding: "0.25rem 0.5rem",
                     }}
                   />
-                  {driver.vehicle?.status === "maintenance" && (
-                    <Tag
-                      value="Mantenimiento"
-                      severity="warning"
-                      style={{
-                        borderRadius: "0.5rem",
-                        fontWeight: 700,
-                        padding: "0.25rem 0.5rem",
-                      }}
-                    />
-                  )}
                 </div>
               </div>
             ))
@@ -273,9 +262,9 @@ export default function DashboardSidePanel({
             value={selectedShiftId}
             options={[
               { label: 'Horario Actual', value: null },
-              ...shifts.map(s => ({ label: s.name, value: s.id }))
+              ...shifts.map((shift) => ({ label: shift.name, value: shift.id }))
             ]}
-            onChange={(e) => setSelectedShiftId(e.value)}
+            onChange={(changeEvent) => setSelectedShiftId(changeEvent.value)}
             placeholder="Filtrar por turno"
             style={{ minWidth: '150px' }}
           />

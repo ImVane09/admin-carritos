@@ -55,7 +55,6 @@ export const ADMIN_PAGINATION_CONFIG = Object.freeze({
   DEFAULT_PAGE_SIZE: 10,
 });
 
-export const SEARCH_DEBOUNCE_DELAY_MS = 500;
 
 export const MIN_PASSWORD_LENGTH = 8;
 

@@ -3,21 +3,26 @@ import { Card } from "primereact/card";
 import { Chart } from "primereact/chart";
 import { ProgressSpinner } from "primereact/progressspinner";
 
+import { formatUtcDayMonth, formatUtcDateOnly } from "../../utils/dateUtils";
+// Service hours covered by the demand chart: 07:00 to 22:00.
+const FIRST_ACTIVE_HOUR = 7;
+const ACTIVE_HOURS_COUNT = 16;
+
 export default function PassengerReportCharts({ hourly, daily, cancellations, waitTimes, loading }) {
   // Gráfico de Demanda Horaria
   const lineChartData = useMemo(() => {
-    const activeHours = Array.from({ length: 16 }, (_, i) => i + 7); // 7 to 22
-    const hourlyCounts = activeHours.map((h) => {
-      const match = hourly.find((item) => item.hour === h);
+    const activeHours = Array.from({ length: ACTIVE_HOURS_COUNT }, (unusedElement, hourOffset) => hourOffset + FIRST_ACTIVE_HOUR); 
+    const hourlyCounts = activeHours.map((hour) => {
+      const match = hourly.find((item) => item.hour === hour);
       return match ? match.count : 0;
     });
-    const passengersCounts = activeHours.map((h) => {
-      const match = hourly.find((item) => item.hour === h);
+    const passengersCounts = activeHours.map((hour) => {
+      const match = hourly.find((item) => item.hour === hour);
       return match ? match.passengers_count : 0;
     });
 
     return {
-      labels: activeHours.map((h) => `${String(h).padStart(2, "0")}:00`),
+      labels: activeHours.map((hour) => `${String(hour).padStart(2, "0")}:00`),
       datasets: [
         {
           label: "Viajes Completados",
@@ -65,13 +70,7 @@ export default function PassengerReportCharts({ hourly, daily, cancellations, wa
   const dailyChartData = useMemo(() => {
     const labels = daily.map((item) => {
       if (!item.date) return "—";
-      const dateObj = new Date(item.date);
-      return dateObj.toLocaleDateString(undefined, {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "UTC",
-      });
+      return formatUtcDateOnly(item.date);
     });
     const counts = daily.map((item) => item.count);
 
@@ -97,8 +96,7 @@ export default function PassengerReportCharts({ hourly, daily, cancellations, wa
   const cancellationsChartData = useMemo(() => {
     const labels = cancellations.map((item) => {
       if (!item.date) return "—";
-      const dateObj = new Date(item.date);
-      return dateObj.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+      return formatUtcDayMonth(item.date);
     });
     const counts = cancellations.map((item) => item.count);
 
@@ -121,8 +119,7 @@ export default function PassengerReportCharts({ hourly, daily, cancellations, wa
   const waitTimesChartData = useMemo(() => {
     const labels = waitTimes.map((item) => {
       if (!item.date) return "—";
-      const dateObj = new Date(item.date);
-      return dateObj.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+      return formatUtcDayMonth(item.date);
     });
     const times = waitTimes.map((item) => parseFloat(item.avg_wait_minutes));
 

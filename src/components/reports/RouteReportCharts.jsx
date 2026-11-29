@@ -4,10 +4,11 @@ import { Chart } from "primereact/chart";
 import { ProgressSpinner } from "primereact/progressspinner";
 import HeatMap from "../../components/HeatMap";
 
+import { formatUtcDayMonth } from "../../utils/dateUtils";
 export default function RouteReportCharts({ destinations, cancellations, waitTimes, coordinates, routes, loading }) {
   const doughnutChartData = useMemo(() => {
-    const labels = destinations.map((d) => d.destination_address || "Sin dirección");
-    const counts = destinations.map((d) => d.count);
+    const labels = destinations.map((destination) => destination.destination_address || "Sin dirección");
+    const counts = destinations.map((destination) => destination.count);
     return {
       labels: labels,
       datasets: [
@@ -25,8 +26,7 @@ export default function RouteReportCharts({ destinations, cancellations, waitTim
   const cancellationsChartData = useMemo(() => {
     const labels = cancellations.map((item) => {
       if (!item.date) return "—";
-      const dateObj = new Date(item.date);
-      return dateObj.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+      return formatUtcDayMonth(item.date);
     });
     const counts = cancellations.map((item) => item.count);
 
@@ -49,8 +49,7 @@ export default function RouteReportCharts({ destinations, cancellations, waitTim
   const waitTimesChartData = useMemo(() => {
     const labels = waitTimes.map((item) => {
       if (!item.date) return "—";
-      const dateObj = new Date(item.date);
-      return dateObj.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+      return formatUtcDayMonth(item.date);
     });
     const times = waitTimes.map((item) => parseFloat(item.avg_wait_minutes));
 
@@ -137,15 +136,15 @@ export default function RouteReportCharts({ destinations, cancellations, waitTim
                 <ProgressSpinner style={{ width: "30px", height: "30px" }} strokeWidth="4" />
               </div>
             ) : routes && routes.length > 0 ? (
-              routes.map((r, i) => (
-                <div key={i} style={{ backgroundColor: "#fafcff", border: "1px solid #e2e8f0", borderRadius: "1rem", padding: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              routes.map((route, routeIndex) => (
+                <div key={routeIndex} style={{ backgroundColor: "#fafcff", border: "1px solid #e2e8f0", borderRadius: "1rem", padding: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                    <span style={{ fontSize: "0.75rem", color: "#334155" }}>Desde: <strong>{r.origin_address}</strong></span>
-                    <span style={{ fontSize: "0.75rem", color: "#334155" }}>Hacia: <strong>{r.destination_address}</strong></span>
-                    <span style={{ fontSize: "0.7rem", color: "#94a3b8" }}>({r.count || r.completed_trips || 0} viajes completados)</span>
+                    <span style={{ fontSize: "0.75rem", color: "#334155" }}>Desde: <strong>{route.origin_address}</strong></span>
+                    <span style={{ fontSize: "0.75rem", color: "#334155" }}>Hacia: <strong>{route.destination_address}</strong></span>
+                    <span style={{ fontSize: "0.7rem", color: "#94a3b8" }}>({route.count || route.completed_trips || 0} viajes completados)</span>
                   </div>
                   <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                    <span style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--primary-main)" }}>{r.avg_duration_minutes}</span>
+                    <span style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--primary-main)" }}>{route.avg_duration_minutes}</span>
                     <span style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: 600 }}>minutos</span>
                   </div>
                 </div>

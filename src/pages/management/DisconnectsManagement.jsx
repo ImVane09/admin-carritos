@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
 import { Button } from "primereact/button";
 import CustomDataTable from "../../components/ui/CustomDataTable";
@@ -12,32 +12,25 @@ import {
 import StatCardPremium from "../../components/StatCardPremium";
 import { Dialog } from "primereact/dialog";
 
-function formatDate(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return date.toLocaleString("es-ES", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+import { getApiErrorMessage } from "../../utils/apiError";
+import { formatDateTime } from "../../utils/dateUtils";
+import { usePaginatedList } from "../../hooks/usePaginatedList";
+const ALL_STATUSES = "all";
+const INITIAL_DISCONNECT_STATS = { aprobados: 0, rechazados: 0 };
+
+function parseDisconnectStats(responsePayload) {
+  if (responsePayload?.total_aprobados === undefined) return null;
+  return {
+    aprobados: responsePayload.total_aprobados || 0,
+    rechazados: responsePayload.total_rechazados || 0,
+    total: responsePayload.total_registrados || 0,
+  };
 }
 
 export default function DisconnectsManagement() {
   const toast = useRef(null);
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
-  const [globalFilterValue, setGlobalFilterValue] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [page, setPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({
-    aprobados: 0,
-    rechazados: 0,
-  });
 
   const [confirmDialog, setConfirmDialog] = useState(null);
 
@@ -48,51 +41,33 @@ export default function DisconnectsManagement() {
     { label: "Rechazados", value: "rejected" },
   ];
 
-  const loadData = useCallback(async (pageNumber = 1) => {
-    setLoading(true);
-    try {
-      const params = { search: globalFilterValue, per_page: 10, page: pageNumber };
-      if (statusFilter && statusFilter !== "all") {
-        params.status = statusFilter;
-      }
-      const result = await fetchDisconnectRequests(params);
-      setRequests(result?.data || []);
-      setTotalRecords(result?.total || 0);
-      if (result?.total_aprobados !== undefined) {
-        setGlobalStats({
-          aprobados: result.total_aprobados || 0,
-          rechazados: result.total_rechazados || 0,
-          total: result.total_registrados || 0
-        });
-      }
-    } catch (err) {
-      console.error("Error al cargar historial de desconexiones:", err);
-      toast.current?.show({
-        severity: "error",
-        summary: "Error",
-        detail: "No se pudo cargar el historial de desconexiones.",
-      });
-      setRequests([]);
-      setTotalRecords(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [globalFilterValue, statusFilter]);
+  const {
+    items: requests,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: globalFilterValue,
+    setSearchQuery: setGlobalFilterValue,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchDisconnectRequests,
+    filters: { status: statusFilter === ALL_STATUSES ? undefined : statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudo cargar el historial de desconexiones.",
+    parseStats: parseDisconnectStats,
+    initialStats: INITIAL_DISCONNECT_STATS,
+  });
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => loadData(page), 0);
-
     const handleDisconnectUpdated = () => {
       setPage(1);
-      loadData(1);
+      loadData();
     };
     window.addEventListener("disconnect-request-updated", handleDisconnectUpdated);
-
-    return () => {
-      window.clearTimeout(initialLoad);
-      window.removeEventListener("disconnect-request-updated", handleDisconnectUpdated);
-    };
-  }, [page, loadData]);
+    return () => window.removeEventListener("disconnect-request-updated", handleDisconnectUpdated);
+  }, [setPage, loadData]);
 
   const handleAction = async (actionType, record) => {
     setIsSubmitting(true);
@@ -121,13 +96,13 @@ export default function DisconnectsManagement() {
         });
       }
       setConfirmDialog(null);
-      await loadData(1);
+      await loadData();
     } catch (error) {
       console.error("Error al procesar la desconexión:", error);
       toast.current?.show({
         severity: "error",
         summary: "Error",
-        detail: "Ocurrió un error al procesar la solicitud.",
+        detail: getApiErrorMessage(error, "Ocurrió un error al procesar la solicitud."),
       });
     } finally {
       setIsSubmitting(false);
@@ -229,7 +204,7 @@ export default function DisconnectsManagement() {
       field: "created_at",
       header: "Fecha de Solicitud",
       sortable: false,
-      body: (rowData) => formatDate(rowData.created_at),
+      body: (rowData) => formatDateTime(rowData.created_at),
     },
     {
       field: "actions",
@@ -305,8 +280,8 @@ export default function DisconnectsManagement() {
             <Dropdown
               value={statusFilter}
               options={statusOptions}
-              onChange={(e) => {
-                setStatusFilter(e.value);
+              onChange={(changeEvent) => {
+                setStatusFilter(changeEvent.value);
                 setPage(1);
               }}
               placeholder="Filtrar por Estado"
@@ -319,7 +294,7 @@ export default function DisconnectsManagement() {
             icon="pi pi-refresh"
             onClick={() => {
               setPage(1);
-              loadData(1);
+              loadData();
             }}
             className="p-button-outlined"
             tooltip="Actualizar Datos"
@@ -335,7 +310,7 @@ export default function DisconnectsManagement() {
         }}
         loading={loading}
         totalRecords={totalRecords}
-        onPageChange={(p) => setPage(p)}
+        onPageChange={setPage}
         page={page}
         rows={10}
       />

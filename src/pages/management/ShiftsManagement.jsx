@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
 import { DetailModal, DetailField } from "../../components/ui/DetailModal";
 import { Button } from 'primereact/button';
@@ -13,16 +13,12 @@ import { fetchShifts, createShift, updateShift, deleteShift } from '../../servic
 import StatCardPremium from '../../components/StatCardPremium';
 
 
+import { getApiErrorMessage } from '../../utils/apiError';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
 const EMPTY_FORM = { id: null, name: '', start_time: '', end_time: '', is_active: true };
 
 export default function ShiftsManagement() {
   const toast = useRef(null);
-  const [shifts, setShifts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ inactive: 0, deleted: 0 });
-  const [page, setPage] = useState(1);
-  const [globalFilterValue, setGlobalFilterValue] = useState("");
   const [statusFilter, setStatusFilter] = useState('all');
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -34,35 +30,23 @@ export default function ShiftsManagement() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [selected, setSelected] = useState(null);
 
-  const loadData = async (pageNumber = 1) => {
-    try {
-      const data = await fetchShifts({ 
-        search: globalFilterValue, 
-        status: statusFilter, 
-        page: pageNumber, 
-        per_page: 15 
-      });
-      setShifts(data.data || []);
-      setTotalRecords(data.total || 0);
-      if (data.total_inactivos !== undefined) {
-        setGlobalStats({
-          inactive: data.total_inactivos || 0,
-          deleted: data.total_eliminados || 0,
-          total: data.total_registrados || 0,
-        });
-      }
-    } catch (err) {
-      console.error('Error al cargar horarios:', err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los horarios.' });
-      setShifts([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(page);
-  }, [page, statusFilter, globalFilterValue]);
+  const {
+    items: shifts,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: globalFilterValue,
+    setSearchQuery: setGlobalFilterValue,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchShifts,
+    filters: { status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los horarios.",
+    pageSize: 15,
+  });
 
   const openCreate = () => {
     setForm(EMPTY_FORM);
@@ -109,10 +93,10 @@ export default function ShiftsManagement() {
         toast.current?.show({ severity: 'success', summary: 'Creado', detail: 'Horario creado correctamente.' });
       }
       closeForm();
-      await loadData(page);
+      await loadData();
     } catch (err) {
       console.error('Error guardando horario:', err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el horario.' });
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: getApiErrorMessage(err, 'No se pudo guardar el horario.') });
     } finally {
       setIsSubmitting(false);
     }
@@ -129,10 +113,10 @@ export default function ShiftsManagement() {
       await deleteShift(deleteConfirm.id);
       toast.current?.show({ severity: 'success', summary: 'Eliminado', detail: 'Horario eliminado correctamente.' });
       setDeleteConfirm(null);
-      await loadData(page);
+      await loadData();
     } catch (err) {
       console.error('Error eliminando horario:', err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar el horario.' });
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: getApiErrorMessage(err, 'No se pudo eliminar el horario.') });
     } finally {
       setIsSubmitting(false);
     }
@@ -215,8 +199,8 @@ export default function ShiftsManagement() {
                   { label: 'Inactivos', value: 'inactive' },
                   { label: 'Eliminados', value: 'deleted' }
                 ]}
-                onChange={(e) => {
-                  setStatusFilter(e.value);
+                onChange={(changeEvent) => {
+                  setStatusFilter(changeEvent.value);
                   setPage(1);
                 }}
                 placeholder="Filtrar por estado"
@@ -228,7 +212,7 @@ export default function ShiftsManagement() {
             { field: 'id', header: 'ID' },
             { field: 'name', header: 'Nombre del Turno' },
             { field: 'start_time', header: 'Hora de Inicio' },
-            { header: 'Hora de Fin', body: (r) => r.end_time?.slice(0,5) },
+            { header: 'Hora de Fin', body: (shift) => shift.end_time?.slice(0,5) },
             { header: 'Estado', body: statusBody },
             { header: 'Acciones', body: actionBody }
           ]}
@@ -245,21 +229,21 @@ export default function ShiftsManagement() {
           <div className="col-12 mb-3">
             <div className="flex flex-column gap-2">
               <label htmlFor="name" className="font-bold">Nombre del Turno</label>
-              <InputText id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej: Turno Mañana" />
+              <InputText id="name" value={form.name} onChange={(changeEvent) => setForm({ ...form, name: changeEvent.target.value })} placeholder="Ej: Turno Mañana" />
             </div>
           </div>
           
           <div className="col-12 mb-3">
             <div className="flex flex-column gap-2">
               <label htmlFor="start_time" className="font-bold">Hora de Inicio</label>
-              <InputText id="start_time" type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} />
+              <InputText id="start_time" type="time" value={form.start_time} onChange={(changeEvent) => setForm({ ...form, start_time: changeEvent.target.value })} />
             </div>
           </div>
 
           <div className="col-12 mb-3">
             <div className="flex flex-column gap-2">
               <label htmlFor="end_time" className="font-bold">Hora de Fin</label>
-              <InputText id="end_time" type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} />
+              <InputText id="end_time" type="time" value={form.end_time} onChange={(changeEvent) => setForm({ ...form, end_time: changeEvent.target.value })} />
             </div>
           </div>
           
@@ -270,7 +254,7 @@ export default function ShiftsManagement() {
                 <InputSwitch 
                   id="is_active" 
                   checked={form.is_active} 
-                  onChange={(e) => setForm({ ...form, is_active: e.value })} 
+                  onChange={(changeEvent) => setForm({ ...form, is_active: changeEvent.value })} 
                 />
               </div>
             </div>

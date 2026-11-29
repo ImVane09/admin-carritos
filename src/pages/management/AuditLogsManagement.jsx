@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { Toast } from 'primereact/toast';
 import ManagementPageHeader from '../../components/management/ManagementPageHeader';
 import ManagementActionButtons from '../../components/management/ManagementActionButtons';
 import CustomDataTable from '../../components/ui/CustomDataTable';
 import { DetailField, DetailModal } from '../../components/ui/DetailModal';
 import { fetchAuditLogs } from '../../services/adminService';
 
+import { formatDateTime } from '../../utils/dateUtils';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
 const ACTION_LABELS = {
   'driver.created': 'Creó un conductor',
   'passenger.created': 'Creó un pasajero',
@@ -100,30 +103,24 @@ function AuditValues({ values, emptyLabel = 'Sin cambios' }) {
 }
 
 export default function AuditLogsManagement() {
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [search, setSearch] = useState('');
+  const toast = useRef(null);
   const [selectedLog, setSelectedLog] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    fetchAuditLogs({ page, per_page: 10, search: search || undefined })
-      .then((response) => {
-        if (!active) return;
-        setLogs(response.data || []);
-        setTotal(response.total || 0);
-      })
-      .catch((error) => console.error('Error al cargar auditoría:', error))
-      .finally(() => active && setLoading(false));
-
-    return () => { active = false; };
-  }, [page, search]);
+  const {
+    items: logs,
+    totalRecords: total,
+    loading,
+    page,
+    setPage,
+    searchQuery: search,
+    setSearchQuery: setSearch,
+  } = usePaginatedList({
+    fetchPage: fetchAuditLogs,
+    toastRef: toast,
+    loadErrorMessage: "No se pudo cargar la auditoría.",
+  });
 
   const columns = [
-    { field: 'created_at', header: 'Fecha', body: (row) => new Date(row.created_at).toLocaleString('es-EC') },
+    { field: 'created_at', header: 'Fecha', body: (row) => formatDateTime(row.created_at) },
     { field: 'action', header: 'Acción realizada', body: (row) => translateAction(row.action) },
     { header: 'Actor', body: (row) => row.actor?.name || 'Sistema' },
     { header: 'Objetivo', body: (row) => formatTarget(row) },
@@ -133,6 +130,7 @@ export default function AuditLogsManagement() {
 
   return (
     <div className="management-section">
+      <Toast ref={toast} position="top-right" />
       <ManagementPageHeader title="Auditoría del sistema" subtitle="Registro de acciones administrativas" icon="pi pi-list" />
 
       <CustomDataTable
@@ -159,7 +157,7 @@ export default function AuditLogsManagement() {
       >
         {selectedLog && (
           <>
-            <DetailField icon="pi pi-calendar" label="Fecha">{new Date(selectedLog.created_at).toLocaleString('es-EC')}</DetailField>
+            <DetailField icon="pi pi-calendar" label="Fecha">{formatDateTime(selectedLog.created_at)}</DetailField>
             <DetailField icon="pi pi-user" label="Actor">{selectedLog.actor?.name || 'Sistema'}</DetailField>
             <DetailField icon="pi pi-bullseye" label="Objetivo">{formatTarget(selectedLog)}</DetailField>
             <DetailField icon="pi pi-check-circle" label="Resultado">
