@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Card } from "primereact/card";
 import { Chart } from "primereact/chart";
 import { ProgressSpinner } from "primereact/progressspinner";
+import { buildWaitTimesChartData, WAIT_TIMES_CHART_OPTIONS, WAIT_TIMES_CHART_SUBTITLE } from "./waitTimesChart";
 import HeatMap from "../../components/HeatMap";
 
 import { formatUtcDayMonth } from "../../utils/dateUtils";
@@ -46,27 +47,7 @@ export default function RouteReportCharts({ destinations, cancellations, waitTim
   }, [cancellations]);
 
   // Gráfico de Tiempos de Atención
-  const waitTimesChartData = useMemo(() => {
-    const labels = waitTimes.map((item) => {
-      if (!item.date) return "—";
-      return formatUtcDayMonth(item.date);
-    });
-    const times = waitTimes.map((item) => parseFloat(item.avg_wait_minutes));
-
-    return {
-      labels: labels,
-      datasets: [
-        {
-          label: "Tiempo de Atención Promedio (min)",
-          data: times,
-          backgroundColor: "rgba(245, 158, 11, 0.8)",
-          borderColor: "#f59e0b",
-          borderWidth: 1,
-          borderRadius: 6,
-        }
-      ]
-    };
-  }, [waitTimes]);
+  const waitTimesChartData = useMemo(() => buildWaitTimesChartData(waitTimes), [waitTimes]);
 
   const barChartOptions = {
     responsive: true,
@@ -179,14 +160,14 @@ export default function RouteReportCharts({ destinations, cancellations, waitTim
 
         <Card style={{ borderRadius: "1.25rem", border: "1px solid var(--border-color)", padding: "0.75rem 0.5rem", boxShadow: "0 4px 20px rgba(0,0,0,0.01)" }}>
           <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary-main)", marginBottom: "0.25rem" }}>Tiempo de Atención</h3>
-          <span style={{ fontSize: "0.8rem", color: "#64748b", display: "block", marginBottom: "1.25rem" }}>Promedio en minutos desde la solicitud hasta la aceptación.</span>
+          <span style={{ fontSize: "0.8rem", color: "#64748b", display: "block", marginBottom: "1.25rem" }}>{WAIT_TIMES_CHART_SUBTITLE}</span>
           <div style={{ height: "260px", position: "relative" }}>
             {loading ? (
               <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <ProgressSpinner style={{ width: "30px", height: "30px" }} strokeWidth="4" />
               </div>
             ) : waitTimes.length > 0 ? (
-              <Chart type="bar" data={waitTimesChartData} options={barChartOptions} style={{ height: "100%" }} />
+              <Chart type="bar" data={waitTimesChartData} options={WAIT_TIMES_CHART_OPTIONS} style={{ height: "100%" }} />
             ) : (
               <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b" }}>
                 No hay tiempos registrados.

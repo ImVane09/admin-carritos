@@ -303,6 +303,90 @@ function TripDriverSection({ driverRecord }) {
   );
 }
 
+const SECTION_CARD_STYLE = {
+  background: "#f8fafc",
+  border: "1px solid #e2e8f0",
+  borderRadius: "0.75rem",
+  padding: "1rem",
+};
+const SECTION_TITLE_STYLE = {
+  fontSize: "0.8rem",
+  color: "#64748b",
+  display: "block",
+  textTransform: "uppercase",
+  marginBottom: "0.5rem",
+};
+const NOT_RECORDED_TEXT = "Sin registro";
+
+/**
+ * Vehicle stored on the trip when it was accepted; older trips have none.
+ */
+function TripVehicleSection({ vehicleRecord }) {
+  const vehicleModel = vehicleRecord ? [vehicleRecord.brand, vehicleRecord.model].filter(Boolean).join(" ") : "";
+
+  return (
+    <div style={SECTION_CARD_STYLE}>
+      <strong style={SECTION_TITLE_STYLE}>Vehículo</strong>
+      {vehicleRecord ? (
+        <div>
+          <span style={{ fontWeight: 600, display: "block" }}>{vehicleRecord.plate}</span>
+          <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{vehicleModel}</span>
+        </div>
+      ) : (
+        <span style={{ color: "#94a3b8", fontStyle: "italic" }}>{NOT_RECORDED_TEXT}</span>
+      )}
+    </div>
+  );
+}
+
+function TripTimelineRow({ label, timestamp }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
+      <strong>{label}</strong>
+      <span>{timestamp ? formatDate(timestamp) : NOT_RECORDED_TEXT}</span>
+    </div>
+  );
+}
+
+const MILLISECONDS_PER_MINUTE = 60 * 1000;
+
+// Elapsed minutes between two stored timestamps; "Sin registro" when either is missing (e.g. a cancelled trip).
+function formatElapsedMinutes(fromTimestamp, toTimestamp) {
+  if (!fromTimestamp || !toTimestamp) return NOT_RECORDED_TEXT;
+  const elapsedMinutes = (new Date(toTimestamp) - new Date(fromTimestamp)) / MILLISECONDS_PER_MINUTE;
+  if (Number.isNaN(elapsedMinutes) || elapsedMinutes < 0) return NOT_RECORDED_TEXT;
+  return `${elapsedMinutes.toFixed(1)} min`;
+}
+
+function TripDurationRow({ label, value }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem" }}>
+      <strong>{label}</strong>
+      <span style={{ fontWeight: 700, color: "var(--primary-main)" }}>{value}</span>
+    </div>
+  );
+}
+
+/**
+ * Lifecycle times the thesis uses to measure time to acceptance and trip length.
+ */
+function TripTimelineSection({ createdAt, acceptedAt, startedAt, finishedAt }) {
+  return (
+    <div style={SECTION_CARD_STYLE}>
+      <strong style={SECTION_TITLE_STYLE}>Tiempos del viaje</strong>
+      <div style={{ display: "grid", gap: "0.35rem" }}>
+        <TripTimelineRow label="Aceptado" timestamp={acceptedAt} />
+        <TripTimelineRow label="Iniciado" timestamp={startedAt} />
+        <TripTimelineRow label="Finalizado" timestamp={finishedAt} />
+        <div style={{ borderTop: "1px dashed #e2e8f0", margin: "0.25rem 0" }} />
+        <TripDurationRow label="Espera hasta aceptación" value={formatElapsedMinutes(createdAt, acceptedAt)} />
+        <TripDurationRow label="Duración del recorrido" value={formatElapsedMinutes(startedAt, finishedAt)} />
+        <TripDurationRow label="Tiempo total" value={formatElapsedMinutes(createdAt, finishedAt)} />
+      </div>
+    </div>
+  );
+}
+
 /**
  * Subsección métricas de distancia, pasajeros y marcas temporales.
  */
@@ -507,6 +591,16 @@ export default function TripDetailModal({ tripRecord, visible, onHide }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
           <TripPassengersSection passengersList={tripRecord.passengers} />
           <TripDriverSection driverRecord={tripRecord.driver} />
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+          <TripVehicleSection vehicleRecord={tripRecord.vehicle} />
+          <TripTimelineSection
+            createdAt={tripRecord.created_at}
+            acceptedAt={tripRecord.accepted_at}
+            startedAt={tripRecord.started_at}
+            finishedAt={tripRecord.finished_at}
+          />
         </div>
 
         <TripMetricsSection
