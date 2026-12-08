@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { Toast } from 'primereact/toast';
 import { useNavigate } from 'react-router-dom';
 import { Button } from 'primereact/button';
 import CustomDataTable from '../components/ui/CustomDataTable';
@@ -6,46 +7,35 @@ import { Dialog } from 'primereact/dialog';
 import { Tag } from 'primereact/tag';
 import { fetchUsers } from '../services/adminService';
 
+import { formatDateShortMonth, formatDateTimeMedium } from '../utils/dateUtils';
+import { usePaginatedList } from '../hooks/usePaginatedList';
+const DEFAULT_ROLE = 'pasajero';
+
+function normalizeUserRoles(userRows) {
+  return userRows.map((userRow) => ({
+    ...userRow,
+    role: (userRow.role || userRow.rol?.rol_name || DEFAULT_ROLE).toLowerCase(),
+  }));
+}
+
 export default function UsersPage() {
   const navigate = useNavigate();
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
+  const toast = useRef(null);
   const [selectedUser, setSelectedUser] = useState(null);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-      setPage(1);
-    }, 500);
-    return () => clearTimeout(handler);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const result = await fetchUsers({ per_page: 10, page, search: debouncedQuery });
-        const dataArray = result?.data || [];
-        const parsed = dataArray.map(u => ({
-          ...u,
-          role: (u.role || u.rol?.rol_name || 'pasajero').toLowerCase()
-        }));
-        setUsers(parsed);
-        setTotalRecords(result?.total || 0);
-      } catch (error) {
-        console.error('Error al cargar usuarios:', error);
-        setUsers([]);
-        setTotalRecords(0);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [page, debouncedQuery]);
+  const {
+    items: users,
+    totalRecords,
+    loading,
+    page,
+    setPage,
+    searchQuery,
+    setSearchQuery,
+  } = usePaginatedList({
+    fetchPage: fetchUsers,
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los usuarios.",
+    mapItems: normalizeUserRoles,
+  });
 
   const roleBodyTemplate = (row) => {
     const role = row.role?.toLowerCase() || 'pasajero';
@@ -88,12 +78,7 @@ export default function UsersPage() {
   };
 
   const dateBodyTemplate = (row) => {
-    if (!row.created_at) return 'Sin fecha';
-    return new Date(row.created_at).toLocaleDateString('es-ES', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    return formatDateShortMonth(row.created_at, 'Sin fecha');
   };
 
   const actionsBodyTemplate = (row) => {
@@ -133,6 +118,7 @@ export default function UsersPage() {
 
   return (
     <div className="management-section">
+      <Toast ref={toast} position="top-right" />
       <div className="management-header">
         <div className="management-header-left">
           <i className="pi pi-users" style={{ color: 'white' }} />
@@ -212,12 +198,7 @@ export default function UsersPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--ink-500)' }}>Fecha de Registro:</span>
                 <strong>
-                  {selectedUser.created_at
-                    ? new Date(selectedUser.created_at).toLocaleString('es-ES', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })
-                    : 'Sin registro'}
+                  {formatDateTimeMedium(selectedUser.created_at, 'Sin registro')}
                 </strong>
               </div>
             </div>

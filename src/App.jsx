@@ -104,7 +104,9 @@ function App() {
               } />
               <Route path="management" element={
                 <PermissionRoute permission="manage_users">
-                  <ManagementPage />
+                  <PermissionRoute permission="view_dashboard">
+                    <ManagementPage />
+                  </PermissionRoute>
                 </PermissionRoute>
               } />
               <Route path="management/admins" element={

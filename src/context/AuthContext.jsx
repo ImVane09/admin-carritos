@@ -1,7 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createEcho } from '../services/echoService';
+import { getApiErrorMessage } from '../utils/apiError';
+import { ADMIN_ROLES, ADMIN_ROLE_ID } from '../utils/permissions';
+import { SESSION_REVOKED_EVENT_NAME, USER_CHANNEL_PREFIX, LOGIN_PATH } from '../config/sessionConstants';
+import { storeSessionNotice } from '../utils/sessionNotice';
 import { loginRequest, meRequest, refreshRequest } from '../services/authService';
 
 const AuthContext = createContext(null);
+
+const TOKEN_REFRESH_THRESHOLD_MS = 10 * 60 * 1000;
+const TOKEN_REFRESH_CHECK_INTERVAL_MS = 60 * 1000;
 
 function clearStoredSession() {
   localStorage.removeItem('admin_token');
@@ -11,22 +19,21 @@ function clearStoredSession() {
 function normalizeAuthPayload(payload, fallbackToken = null) {
   const token = payload?.token || payload?.access_token || fallbackToken;
   const userSource = payload?.user || payload;
-  return {
-    user: {
-      ...userSource,
-      token,
-    },
-    token,
-  };
+  // The token lives only in localStorage: keeping it out of `user` lets a token refresh leave the
+  // user object untouched, so consumers (and the shared Echo connection) do not restart.
+  const { token: ignoredEmbeddedToken, ...userWithoutToken } = userSource;
+  return { user: userWithoutToken, token };
 }
 
-function getErrorMessage(error) {
-  return (
-    error?.response?.data?.error ||
-    error?.response?.data?.message ||
-    error?.message ||
-    'Error de autenticacion'
-  );
+function isPanelUser(user) {
+  const role = (user.role || '').toLowerCase();
+  const hasPermissions = Array.isArray(user.permissions) && user.permissions.length > 0;
+  return ADMIN_ROLES.includes(role) || user.role_id === ADMIN_ROLE_ID || hasPermissions;
+}
+
+// shortcut: JSON comparison is enough for the small /me payload; switch to a field-wise compare if it grows.
+function keepSameUserIfUnchanged(previousUser, nextUser) {
+  return JSON.stringify(previousUser) === JSON.stringify(nextUser) ? previousUser : nextUser;
 }
 
 function getTokenExpiration(token) {
@@ -41,78 +48,98 @@ function getTokenExpiration(token) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [echo, setEcho] = useState(null);
+  const isAuthenticated = Boolean(user);
+
+  // One realtime connection per session, shared by every consumer through the context.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const echoInstance = createEcho();
+    setEcho(echoInstance);
+    return () => {
+      echoInstance.disconnect();
+      setEcho(null);
+    };
+  }, [isAuthenticated]);
+
+  const userId = user?.id;
+  // The server pushes SessionRevoked when this very account or its assignment is deactivated.
+  useEffect(() => {
+    if (!echo || !userId) return undefined;
+    const channelName = `${USER_CHANNEL_PREFIX}${userId}`;
+    const channel = echo.private(channelName);
+    const handleSessionRevoked = (payload) => {
+      storeSessionNotice(payload?.message);
+      clearStoredSession();
+      setUser(null);
+      window.location.href = LOGIN_PATH;
+    };
+    channel.listen(SESSION_REVOKED_EVENT_NAME, handleSessionRevoked);
+    return () => {
+      channel.stopListening(SESSION_REVOKED_EVENT_NAME, handleSessionRevoked);
+      echo.leave(channelName);
+    };
+  }, [echo, userId]);
 
   useEffect(() => {
+    const readCachedUser = () => {
+      try {
+        const parsedUser = JSON.parse(localStorage.getItem('admin_user'));
+        return parsedUser && isPanelUser(parsedUser) ? parsedUser : null;
+      } catch (error) {
+        console.error('Usuario en caché inválido, se descarta la sesión:', error);
+        return null;
+      }
+    };
+
     const bootstrap = async () => {
       const token = localStorage.getItem('admin_token');
-      const cachedUser = localStorage.getItem('admin_user');
+      if (!token) {
+        setLoading(false);
+        return;
+      }
 
-      if (token && cachedUser) {
-        try {
-          const parsedUser = JSON.parse(cachedUser);
-          const role = (parsedUser.role || '').toLowerCase();
-          const roleId = parsedUser.role_id;
-
-          const hasPermissions = Array.isArray(parsedUser.permissions) && parsedUser.permissions.length > 0;
-
-          if (role !== 'admin' && role !== 'administrador' && roleId !== 1 && !hasPermissions) {
-            clearStoredSession();
-            setUser(null);
-          } else {
-            setUser(parsedUser);
-          }
-        } catch {
+      try {
+        const normalized = normalizeAuthPayload(await meRequest(), token);
+        if (isPanelUser(normalized.user)) {
+          setUser(normalized.user);
+          localStorage.setItem('admin_token', normalized.token);
+          localStorage.setItem('admin_user', JSON.stringify(normalized.user));
+        } else {
+          console.warn('Acceso denegado: El usuario no tiene rol ni permisos suficientes.');
           clearStoredSession();
         }
-      }
-
-      if (token) {
-        try {
-          const current = await meRequest();
-          const normalized = normalizeAuthPayload(current, token);
-          const role = (normalized.user.role || '').toLowerCase();
-          const roleId = normalized.user.role_id;
-
-          const hasPermissions = Array.isArray(normalized.user.permissions) && normalized.user.permissions.length > 0;
-
-          if (role !== 'admin' && role !== 'administrador' && roleId !== 1 && !hasPermissions) {
-            console.warn('Acceso denegado: El usuario no tiene rol ni permisos suficientes.');
-            clearStoredSession();
-            setUser(null);
-          } else {
-            setUser(normalized.user);
-            localStorage.setItem('admin_token', normalized.token);
-            localStorage.setItem('admin_user', JSON.stringify(normalized.user));
-          }
-        } catch (error) {
-          console.error('Error al recuperar sesión durante el inicio:', error);
-          if (error?.response?.status === 401) {
-            clearStoredSession();
-            setUser(null);
-          }
+      } catch (error) {
+        console.error('Error al recuperar sesión durante el inicio:', error);
+        if (error?.response?.status === 401) {
+          clearStoredSession();
+        } else {
+          // Sin conexión con el servidor: se conserva la sesión en caché en lugar de expulsar al usuario.
+          setUser(readCachedUser());
         }
+      } finally {
+        setLoading(false);
       }
-
-      setLoading(false);
     };
 
     bootstrap();
   }, []);
 
   useEffect(() => {
-    if (!user) return undefined;
+    if (!isAuthenticated) return undefined;
 
     const refreshIfNeeded = async () => {
       const token = localStorage.getItem('admin_token');
       const expiration = token && getTokenExpiration(token);
-      if (!expiration || expiration - Date.now() > 10 * 60 * 1000) return;
+      if (!expiration || expiration - Date.now() > TOKEN_REFRESH_THRESHOLD_MS) return;
 
       try {
         const normalized = normalizeAuthPayload(await refreshRequest(), token);
-        setUser(normalized.user);
+        setUser((previousUser) => keepSameUserIfUnchanged(previousUser, normalized.user));
         localStorage.setItem('admin_token', normalized.token);
         localStorage.setItem('admin_user', JSON.stringify(normalized.user));
       } catch (error) {
+        console.error('Error al refrescar el token:', error);
         if (error?.response?.status === 401) {
           clearStoredSession();
           setUser(null);
@@ -120,10 +147,10 @@ export function AuthProvider({ children }) {
       }
     };
 
-    const interval = window.setInterval(refreshIfNeeded, 60 * 1000);
+    const interval = window.setInterval(refreshIfNeeded, TOKEN_REFRESH_CHECK_INTERVAL_MS);
     refreshIfNeeded();
     return () => window.clearInterval(interval);
-  }, [user]);
+  }, [isAuthenticated]);
 
   const login = async (email, password) => {
     try {
@@ -134,12 +161,7 @@ export function AuthProvider({ children }) {
         throw new Error('No se recibió el token de autenticación');
       }
 
-      const role = (normalized.user.role || '').toLowerCase();
-      const roleId = normalized.user.role_id;
-
-      const hasPermissions = Array.isArray(normalized.user.permissions) && normalized.user.permissions.length > 0;
-
-      if (role !== 'admin' && role !== 'administrador' && roleId !== 1 && !hasPermissions) {
+      if (!isPanelUser(normalized.user)) {
         throw new Error('Acceso denegado. Este panel requiere rol de administrador o permisos específicos asignados.');
       }
 
@@ -151,7 +173,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       clearStoredSession();
       setUser(null);
-      return { success: false, error: getErrorMessage(error) };
+      return { success: false, error: getApiErrorMessage(error, error?.message || 'Error de autenticacion') };
     }
   };
 
@@ -160,7 +182,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading]);
+  const value = useMemo(() => ({ user, loading, echo, login, logout }), [user, loading, echo]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

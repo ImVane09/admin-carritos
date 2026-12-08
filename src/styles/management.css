@@ -400,21 +400,6 @@
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.stat-card-premium::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-}
-
-.stat-card-premium.blue::before { background-color: var(--primary-main); }
-.stat-card-premium.cyan::before { background-color: var(--primary-light); }
-.stat-card-premium.green::before { background-color: var(--success); }
-.stat-card-premium.red::before { background-color: var(--error); }
-.stat-card-premium.purple::before { background-color: #9c27b0; }
-
 .stat-card-premium:hover {
   transform: translateY(-5px);
   box-shadow: 0 12px 30px rgba(20, 73, 133, 0.08);

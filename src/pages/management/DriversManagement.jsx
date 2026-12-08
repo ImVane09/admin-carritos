@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
 import { Button } from "primereact/button";
 import { Card } from "primereact/card";
@@ -23,21 +23,16 @@ import { ProgressSpinner } from "primereact/progressspinner";
 import { useRef } from "react";
 import StatCardPremium from "../../components/StatCardPremium";
 
+import { getApiErrorMessage } from "../../utils/apiError";
+import { usePaginatedList } from "../../hooks/usePaginatedList";
 export default function DriversManagement() {
   const toast = useRef(null);
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [creating, setCreating] = useState(false);
-  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState('all');
-  const [page, setPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ inactive: 0, deleted: 0 });
   const [createForm, setCreateForm] = useState({
     name: "",
     email: "",
@@ -45,52 +40,24 @@ export default function DriversManagement() {
     is_active: true,
   });
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(query);
-      setPage(1);
-    }, 500);
-    return () => clearTimeout(handler);
-  }, [query]);
-
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadData = async (pageNumber = page) => {
-    setLoading(true);
-    try {
-      const result = await fetchUsers({
-        per_page: 10,
-        page: pageNumber,
-        search: debouncedQuery,
-        role_id: 3,
-        status: statusFilter,
-      });
-      setUsers(result?.data || []);
-      setTotalRecords(result?.total || 0);
-      if (result?.total_inactivos !== undefined) {
-        setGlobalStats({
-          inactive: result.total_inactivos || 0,
-          deleted: result.total_eliminados || 0,
-          total: result.total_registrados || 0,
-        });
-      }
-    } catch (err) {
-      console.error("Error al cargar conductores:", err);
-      toast.current?.show({
-        severity: "error",
-        summary: "Error",
-        detail: "No se pudieron cargar los conductores desde el servidor.",
-      });
-      setUsers([]);
-      setTotalRecords(0);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(page);
-  }, [page, debouncedQuery, statusFilter]);
+  const {
+    items: users,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: query,
+    setSearchQuery: setQuery,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchUsers,
+    filters: { role_id: 3, status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los conductores desde el servidor.",
+  });
 
   const statusBody = (row) => {
     if (row.deleted_at) {
@@ -162,7 +129,7 @@ export default function DriversManagement() {
       toast.current?.show({
         severity: "error",
         summary: "Error al actualizar",
-        detail: err.response?.data?.error || "Error en el servidor",
+        detail: getApiErrorMessage(err, "Error en el servidor"),
       });
     } finally {
       setIsSubmitting(false);
@@ -190,7 +157,7 @@ export default function DriversManagement() {
         severity: "error",
         summary: "Error",
         detail:
-          err.response?.data?.error || "No se pudo eliminar al conductor",
+          getApiErrorMessage(err, "No se pudo eliminar al conductor"),
       });
     } finally {
       setIsSubmitting(false);
@@ -246,7 +213,7 @@ export default function DriversManagement() {
       toast.current?.show({
         severity: "error",
         summary: "Error al crear",
-        detail: err.response?.data?.error || "Error del servidor",
+        detail: getApiErrorMessage(err, "Error del servidor"),
       });
     } finally {
       setIsSubmitting(false);
@@ -319,8 +286,8 @@ export default function DriversManagement() {
               ]}
               optionLabel="label"
               optionValue="value"
-              onChange={(e) => {
-                setStatusFilter(e.value);
+              onChange={(changeEvent) => {
+                setStatusFilter(changeEvent.value);
                 setPage(1);
               }}
               placeholder="Filtrar por estado"

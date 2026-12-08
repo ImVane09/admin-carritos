@@ -1,4 +1,11 @@
 import axios from 'axios';
+import {
+  HTTP_STATUS_FORBIDDEN,
+  HTTP_STATUS_UNAUTHORIZED,
+  LOGIN_PATH,
+  SESSION_REVOKED_CODES,
+} from './sessionConstants';
+import { storeSessionNotice } from '../utils/sessionNotice';
 
 // Obtener la URL de la API del entorno o usar localhost por defecto
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
@@ -43,16 +50,26 @@ api.interceptors.request.use(
   }
 );
 
-// Interceptor de Respuestas: Manejo de tokens vencidos o accesos no autorizados (401)
+function isSessionRevokedResponse(response) {
+  return (
+    response?.status === HTTP_STATUS_FORBIDDEN &&
+    Object.values(SESSION_REVOKED_CODES).includes(response.data?.code)
+  );
+}
+
+// Interceptor de Respuestas: 401 (token vencido) o 403 con código de cuenta/asignación desactivada
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const response = error.response;
+    const isUnauthorized = response?.status === HTTP_STATUS_UNAUTHORIZED;
+    if (isUnauthorized || isSessionRevokedResponse(response)) {
       localStorage.removeItem('admin_token');
       localStorage.removeItem('admin_user');
       const isLoginRequest = error.config && error.config.url && error.config.url.includes('/login');
       if (typeof window !== 'undefined' && !isLoginRequest) {
-        window.location.href = '/';
+        if (!isUnauthorized) storeSessionNotice(response.data?.message || response.data?.error);
+        window.location.href = LOGIN_PATH;
       }
     }
     return Promise.reject(error);

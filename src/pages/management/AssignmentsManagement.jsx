@@ -1,30 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
-import { DetailModal, DetailField } from "../../components/ui/DetailModal";
 import { Button } from 'primereact/button';
-import { Dialog } from 'primereact/dialog';
 import CustomDataTable from "../../components/ui/CustomDataTable";
 import { Dropdown } from 'primereact/dropdown';
 import { Toast } from 'primereact/toast';
 import { fetchAssignments, createAssignment, updateAssignment, deleteAssignment, fetchUsers, fetchVehicles, fetchShifts } from '../../services/adminService';
-import { InputSwitch } from 'primereact/inputswitch';
 import StatCardPremium from '../../components/StatCardPremium';
 
+import { getApiErrorMessage } from '../../utils/apiError';
+import AssignmentFormDialog from './assignments/components/AssignmentFormDialog';
+import AssignmentDetailModal from './assignments/components/AssignmentDetailModal';
+import AssignmentDeleteDialog from './assignments/components/AssignmentDeleteDialog';
+import { useInfiniteDropdown } from './assignments/hooks/useInfiniteDropdown';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
+const DRIVER_REQUEST_PARAMS = { role_name: 'conductor' };
 const EMPTY_FORM = { id: null, user_id: null, vehicle_id: null, shift_id: null, is_active: true };
+
 
 export default function AssignmentsManagement() {
   const toast = useRef(null);
   
-  const [driversState, setDriversState] = useState({ items: [], total: 0, loading: false, page: 1 });
-  const [vehiclesState, setVehiclesState] = useState({ items: [], total: 0, loading: false, page: 1 });
-  const [shiftsState, setShiftsState] = useState({ items: [], total: 0, loading: false, page: 1 });
   
-  const [assignments, setAssignments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ inactive: 0, deleted: 0 });
-  const [page, setPage] = useState(1);
-  const [globalFilterValue, setGlobalFilterValue] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   
@@ -36,161 +32,42 @@ export default function AssignmentsManagement() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [selected, setSelected] = useState(null);
 
-  const loadData = async (pageNumber = 1) => {
-    try {
-      const assignmentsData = await fetchAssignments({
-        search: globalFilterValue,
-        status: statusFilter,
-        page: pageNumber,
-        per_page: 15,
-      });
-      
-      setAssignments(assignmentsData?.data || []);
-      setTotalRecords(assignmentsData?.total || 0);
-      if (assignmentsData?.total_inactivos !== undefined) {
-        setGlobalStats({
-          inactive: assignmentsData.total_inactivos || 0,
-          deleted: assignmentsData.total_eliminados || 0,
-          total: assignmentsData.total_registrados || 0,
-        });
-      }
-      
-    } catch (err) {
-      console.error('Error al cargar datos:', err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los datos.' });
-    } finally {
-      setLoading(false);
-    }
+  const {
+    items: assignments,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: globalFilterValue,
+    setSearchQuery: setGlobalFilterValue,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchAssignments,
+    filters: { status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los datos.",
+    pageSize: 15,
+  });
+
+  const dropdowns = {
+    drivers: useInfiniteDropdown({
+      fetchItems: fetchUsers,
+      requestParams: DRIVER_REQUEST_PARAMS,
+      errorMessage: "No se pudieron cargar los conductores.",
+      toastRef: toast,
+    }),
+    vehicles: useInfiniteDropdown({
+      fetchItems: fetchVehicles,
+      errorMessage: "No se pudieron cargar los vehículos.",
+      toastRef: toast,
+    }),
+    shifts: useInfiniteDropdown({
+      fetchItems: fetchShifts,
+      errorMessage: "No se pudieron cargar los horarios.",
+      toastRef: toast,
+    }),
   };
-
-  useEffect(() => {
-    loadData(page);
-  }, [page, statusFilter, globalFilterValue]);
-
-  const loadDriversPage = async (pageToLoad = 1) => {
-    if (driversState.loading) return;
-    setDriversState(prev => ({ ...prev, loading: true }));
-    try {
-      const res = await fetchUsers({ role_name: 'conductor', page: pageToLoad, per_page: 10, status: 'active' });
-      const newItems = res.data || [];
-      const total = res.total || newItems.length;
-      
-      setDriversState(prev => ({
-        items: pageToLoad === 1 ? newItems : [...prev.items, ...newItems],
-        total,
-        page: pageToLoad,
-        loading: false
-      }));
-    } catch {
-      setDriversState(prev => ({ ...prev, loading: false }));
-    }
-  };
-
-  const loadVehiclesPage = async (pageToLoad = 1) => {
-    if (vehiclesState.loading) return;
-    setVehiclesState(prev => ({ ...prev, loading: true }));
-    try {
-      const res = await fetchVehicles({ page: pageToLoad, per_page: 10, status: 'active' });
-      const newItems = res.data || [];
-      const total = res.total || newItems.length;
-      
-      setVehiclesState(prev => ({
-        items: pageToLoad === 1 ? newItems : [...prev.items, ...newItems],
-        total,
-        page: pageToLoad,
-        loading: false
-      }));
-    } catch {
-      setVehiclesState(prev => ({ ...prev, loading: false }));
-    }
-  };
-
-  const loadShiftsPage = async (pageToLoad = 1) => {
-    if (shiftsState.loading) return;
-    setShiftsState(prev => ({ ...prev, loading: true }));
-    try {
-      const res = await fetchShifts({ page: pageToLoad, per_page: 10, status: 'active' });
-      const newItems = res.data || [];
-      const total = res.total || newItems.length;
-      
-      setShiftsState(prev => ({
-        items: pageToLoad === 1 ? newItems : [...prev.items, ...newItems],
-        total,
-        page: pageToLoad,
-        loading: false
-      }));
-    } catch {
-      setShiftsState(prev => ({ ...prev, loading: false }));
-    }
-  };
-
-  const onDriversShow = () => { if (driversState.items.length === 0) loadDriversPage(1); };
-  const onVehiclesShow = () => { if (vehiclesState.items.length === 0) loadVehiclesPage(1); };
-  const onShiftsShow = () => { if (shiftsState.items.length === 0) loadShiftsPage(1); };
-
-  const ObserverItem = ({ onVisible }) => {
-    const ref = useRef(null);
-    useEffect(() => {
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) {
-          onVisible();
-        }
-      });
-      if (ref.current) observer.observe(ref.current);
-      return () => observer.disconnect();
-    }, [onVisible]);
-    return (
-      <div ref={ref} style={{ padding: '0.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <i className="pi pi-spin pi-spinner" style={{ marginRight: '0.5rem' }} />
-        Cargando más...
-      </div>
-    );
-  };
-
-  const driverValueTemplate = (option, props) => {
-    if (option && !option.isLoader) return <div>{option.name}</div>;
-    if (form.selectedDriver) return <div>{form.selectedDriver.name}</div>;
-    return <span>{props.placeholder}</span>;
-  };
-  const driverItemTemplate = (option) => {
-    if (!option) return null;
-    if (option.isLoader) return <ObserverItem onVisible={() => loadDriversPage(driversState.page + 1)} />;
-    return <div>{option.name}</div>;
-  };
-
-  const vehicleValueTemplate = (option, props) => {
-    if (option && !option.isLoader) return <div>{option.brand} {option.model} - {option.plate}</div>;
-    if (form.selectedVehicle) return <div>{form.selectedVehicle.brand} {form.selectedVehicle.model} - {form.selectedVehicle.plate}</div>;
-    return <span>{props.placeholder}</span>;
-  };
-  const vehicleItemTemplate = (option) => {
-    if (!option) return null;
-    if (option.isLoader) return <ObserverItem onVisible={() => loadVehiclesPage(vehiclesState.page + 1)} />;
-    return <div>{option.brand} {option.model} - {option.plate}</div>;
-  };
-
-  const shiftValueTemplate = (option, props) => {
-    if (option && !option.isLoader) return <div>{option.name} ({option.start_time?.slice(0,5)} - {option.end_time?.slice(0,5)})</div>;
-    if (form.selectedShift) return <div>{form.selectedShift.name} ({form.selectedShift.start_time?.slice(0,5)} - {form.selectedShift.end_time?.slice(0,5)})</div>;
-    return <span>{props.placeholder}</span>;
-  };
-  const shiftItemTemplate = (option) => {
-    if (!option) return null;
-    if (option.isLoader) return <ObserverItem onVisible={() => loadShiftsPage(shiftsState.page + 1)} />;
-    return <div>{option.name} ({option.start_time?.slice(0,5)} - {option.end_time?.slice(0,5)})</div>;
-  };
-
-  const driversOptions = driversState.items.length < driversState.total 
-    ? [...driversState.items, { id: 'loader', isLoader: true }] 
-    : driversState.items;
-
-  const vehiclesOptions = vehiclesState.items.length < vehiclesState.total 
-    ? [...vehiclesState.items, { id: 'loader', isLoader: true }] 
-    : vehiclesState.items;
-
-  const shiftsOptions = shiftsState.items.length < shiftsState.total 
-    ? [...shiftsState.items, { id: 'loader', isLoader: true }] 
-    : shiftsState.items;
 
   const openCreate = async () => {
     setForm(EMPTY_FORM);
@@ -247,7 +124,7 @@ export default function AssignmentsManagement() {
       loadData();
     } catch (err) {
       console.error('Error guardando asignación:', err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar la asignación (Revisa que el conductor no tenga ya una).' });
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: getApiErrorMessage(err, 'No se pudo guardar la asignación (Revisa que el conductor no tenga ya una).') });
     } finally {
       setIsSubmitting(false);
     }
@@ -267,7 +144,7 @@ export default function AssignmentsManagement() {
       loadData();
     } catch (err) {
       console.error('Error eliminando asignación:', err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar la asignación.' });
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: getApiErrorMessage(err, 'No se pudo eliminar la asignación.') });
     } finally {
       setIsSubmitting(false);
     }
@@ -362,8 +239,8 @@ export default function AssignmentsManagement() {
                   { label: 'Inactivos', value: 'inactive' },
                   { label: 'Eliminados', value: 'deleted' }
                 ]}
-                onChange={(e) => {
-                  setStatusFilter(e.value);
+                onChange={(changeEvent) => {
+                  setStatusFilter(changeEvent.value);
                   setPage(1);
                 }}
                 placeholder="Filtrar por estado"
@@ -381,137 +258,25 @@ export default function AssignmentsManagement() {
           ]}
         />
 
-      <Dialog blockScroll
+      <AssignmentFormDialog
         visible={creating || editing}
-        style={{ width: '32rem' }}
-        header={editing ? 'Editar Asignación' : 'Nueva Asignación'}
-        modal
-        onHide={closeForm}
-      >
-        <div className="grid p-fluid">
-          <div className="col-12 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="user_id" className="font-bold">Conductor</label>
-              <Dropdown 
-                id="user_id" 
-                value={form.user_id} 
-                options={driversOptions} 
-                onChange={(e) => setForm({ ...form, user_id: e.value })} 
-                optionLabel="name" 
-                optionValue="id"
-                placeholder="Selecciona un conductor"
-                disabled={editing}
-                onShow={onDriversShow}
-                itemTemplate={driverItemTemplate}
-                valueTemplate={driverValueTemplate}
-              />
-            </div>
-          </div>
-          
-          <div className="col-12 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="vehicle_id" className="font-bold">Vehículo (Carrito)</label>
-              <Dropdown 
-                id="vehicle_id" 
-                value={form.vehicle_id} 
-                options={vehiclesOptions} 
-                onChange={(e) => setForm({ ...form, vehicle_id: e.value })} 
-                optionLabel="brand"
-                optionValue="id"
-                placeholder="Selecciona el vehículo a asignar" 
-                onShow={onVehiclesShow}
-                itemTemplate={vehicleItemTemplate}
-                valueTemplate={vehicleValueTemplate}
-              />
-            </div>
-          </div>
+        isEditing={editing}
+        form={form}
+        setForm={setForm}
+        dropdowns={dropdowns}
+        onSave={handleSave}
+        onClose={closeForm}
+        isSubmitting={isSubmitting}
+      />
 
-          <div className="col-12 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="shift_id" className="font-bold">Horario (Turno)</label>
-              <Dropdown 
-                id="shift_id" 
-                value={form.shift_id} 
-                options={shiftsOptions} 
-                onChange={(e) => setForm({ ...form, shift_id: e.value })} 
-                optionLabel="name"
-                optionValue="id"
-                placeholder="Selecciona el turno de trabajo" 
-                onShow={onShiftsShow}
-                itemTemplate={shiftItemTemplate}
-                valueTemplate={shiftValueTemplate}
-              />
-            </div>
-          </div>
-          
-          {editing && (
-            <div className="col-12 mb-3">
-              <div className="flex align-items-center justify-content-between">
-                <label htmlFor="is_active" className="font-bold">Activo</label>
-                <InputSwitch 
-                  id="is_active" 
-                  checked={form.is_active} 
-                  onChange={(e) => setForm({ ...form, is_active: e.value })} 
-                />
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="premium-modal-footer">
-          <Button label="Cancelar" onClick={closeForm} className="p-button-text" />
-          <Button label={editing ? "Guardar" : "Crear"} onClick={handleSave} className="p-button-primary" loading={isSubmitting} />
-        </div>
-      </Dialog>
+      <AssignmentDetailModal visible={viewing} onHide={closeForm} selected={selected} />
 
-      {/* Modal Ver Detalles */}
-      <DetailModal
-        header="Detalles de Asignación"
-        visible={viewing}
-        onHide={closeForm}
-        icon="pi pi-sitemap"
-        title={`Asignación #${selected?.id}`}
-        subtitle={selected?.user ? selected.user.name : 'Conductor desconocido'}
-      >
-        {selected && (
-          <>
-            <DetailField icon="pi pi-car" label="Vehículo">
-              {selected.vehicle ? `${selected.vehicle.brand} ${selected.vehicle.model} - ${selected.vehicle.plate}` : 'Desconocido'}
-            </DetailField>
-            <DetailField icon="pi pi-clock" label="Horario">
-              {selected.shift ? `${selected.shift.name} (${selected.shift.start_time?.slice(0,5)} - ${selected.shift.end_time?.slice(0,5)})` : 'Desconocido'}
-            </DetailField>
-            <DetailField icon="pi pi-info-circle" label="Estado">
-              {selected.deleted_at ? (
-                <span className="status-badge status-inactivo" style={{ backgroundColor: '#e57373', color: '#fff' }}>Eliminado</span>
-              ) : selected.is_active ? (
-                <span className="status-badge status-activo">Activo</span>
-              ) : (
-                <span className="status-badge status-inactivo">Inactivo</span>
-              )}
-            </DetailField>
-          </>
-        )}
-      </DetailModal>
-
-      {/* Modal Confirmar Eliminación */}
-      <Dialog blockScroll
-        visible={!!deleteConfirm}
-        style={{ width: '450px' }}
-        header="Confirmar Eliminación"
-        modal
+      <AssignmentDeleteDialog
+        assignment={deleteConfirm}
         onHide={() => setDeleteConfirm(null)}
-        footer={
-          <div>
-            <Button label="No" icon="pi pi-times" onClick={() => setDeleteConfirm(null)} className="p-button-text" />
-            <Button label="Sí, Eliminar" icon="pi pi-check" onClick={handleDelete} className="p-button-danger" autoFocus loading={isSubmitting} />
-          </div>
-        }
-      >
-        <div className="confirmation-content" style={{ display: 'flex', alignItems: 'center' }}>
-          <i className="pi pi-exclamation-triangle" style={{ fontSize: '2rem', color: 'var(--danger-main)', marginRight: '1rem' }} />
-          {deleteConfirm && <span>¿Estás seguro de que deseas eliminar la asignación de <b>{deleteConfirm.user?.name}</b>?</span>}
-        </div>
-      </Dialog>
+        onConfirm={handleDelete}
+        isSubmitting={isSubmitting}
+      />
     </div>
   );
 }

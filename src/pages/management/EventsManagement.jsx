@@ -1,17 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
-import { DetailModal, DetailField } from "../../components/ui/DetailModal";
-import { Button } from "primereact/button";
-import { Card } from "primereact/card";
-import { Column } from "primereact/column";
-import { Dialog } from "primereact/dialog";
 import CustomDataTable from "../../components/ui/CustomDataTable";
-import { InputText } from "primereact/inputtext";
-import { InputTextarea } from "primereact/inputtextarea";
-import { Calendar } from "primereact/calendar";
-import { MultiSelect } from "primereact/multiselect";
 import { Dropdown } from "primereact/dropdown";
-import { InputSwitch } from "primereact/inputswitch";
 import { Toast } from "primereact/toast";
 import {
   fetchEvents,
@@ -23,6 +13,12 @@ import {
 import ManagementActionButtons from "../../components/management/ManagementActionButtons";
 import StatCardPremium from "../../components/StatCardPremium";
 
+import { getApiErrorMessage } from "../../utils/apiError";
+import { formatDateTime } from "../../utils/dateUtils";
+import EventFormDialog from "./events/components/EventFormDialog";
+import EventDetailModal from "./events/components/EventDetailModal";
+import EventDeleteDialog from "./events/components/EventDeleteDialog";
+import { usePaginatedList } from '../../hooks/usePaginatedList';
 const EMPTY_FORM = {
   id: null,
   name: "",
@@ -33,18 +29,24 @@ const EMPTY_FORM = {
   assignment_ids: [],
 };
 
+const ASSIGNMENTS_DROPDOWN_LIMIT = 100;
+const INITIAL_EVENT_STATS = { total: 0, active: 0, reserved: 0 };
+
+function parseEventStats(responsePayload) {
+  if (responsePayload?.total_registrados === undefined) return null;
+  return {
+    total: responsePayload.total_registrados || 0,
+    active: responsePayload.total_activos || 0,
+    reserved: responsePayload.total_conductores_reservados || 0,
+  };
+}
+
 export default function EventsManagement() {
   const toast = useRef(null);
 
-  const [events, setEvents] = useState([]);
   const [assignments, setAssignments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [globalFilterValue, setGlobalFilterValue] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ total: 0, active: 0, reserved: 0 });
 
   // Modal states
   const [creating, setCreating] = useState(false);
@@ -54,47 +56,33 @@ export default function EventsManagement() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [selected, setSelected] = useState(null);
 
-  const loadData = async (pageNumber = 1) => {
-    setLoading(true);
-    try {
-      const eventsData = await fetchEvents({ 
-        search: globalFilterValue, 
-        status: statusFilter, 
-        page: pageNumber, 
-        per_page: 15 
-      });
-      setEvents(eventsData?.data || []);
-      setTotalRecords(eventsData?.total || 0);
-      if (eventsData?.total_registrados !== undefined) {
-        setGlobalStats({
-          total: eventsData.total_registrados || 0,
-          active: eventsData.total_activos || 0,
-          reserved: eventsData.total_conductores_reservados || 0
-        });
-      }
-      setPage(pageNumber);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.current?.show({
-        severity: "error",
-        summary: "Error",
-        detail: "No se pudieron cargar los datos.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(page);
-  }, [page, statusFilter, globalFilterValue]);
+  const {
+    items: events,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: globalFilterValue,
+    setSearchQuery: setGlobalFilterValue,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchEvents,
+    filters: { status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los datos.",
+    pageSize: 15,
+    parseStats: parseEventStats,
+    initialStats: INITIAL_EVENT_STATS,
+  });
 
   const loadAssignmentsIfNeeded = async () => {
     if (assignments.length === 0) {
       try {
         const assignmentsData = await fetchAssignments({
           status: "active",
-          per_page: 100,
+          // Backend caps per_page at 100, so the dropdown only lists the first 100 active assignments.
+          per_page: ASSIGNMENTS_DROPDOWN_LIMIT,
         });
         let data = [];
         if (Array.isArray(assignmentsData)) {
@@ -105,6 +93,11 @@ export default function EventsManagement() {
         setAssignments(data);
       } catch (err) {
         console.error("Error cargando asignaciones:", err);
+        toast.current?.show({
+          severity: "error",
+          summary: "Error",
+          detail: getApiErrorMessage(err, "No se pudieron cargar las asignaciones."),
+        });
       }
     }
   };
@@ -123,7 +116,7 @@ export default function EventsManagement() {
       end_date: new Date(rowData.end_date),
       is_active: rowData.is_active,
       assignment_ids: rowData.assignments
-        ? rowData.assignments.map((a) => a.id)
+        ? rowData.assignments.map((assignment) => assignment.id)
         : [],
     });
     setEditing(true);
@@ -148,8 +141,8 @@ export default function EventsManagement() {
 
       setIsSubmitting(true);
 
-      const pad = (n) => String(n).padStart(2, "0");
-      const formatLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      const pad = (dateUnit) => String(dateUnit).padStart(2, "0");
+      const formatLocal = (dateValue) => `${dateValue.getFullYear()}-${pad(dateValue.getMonth() + 1)}-${pad(dateValue.getDate())} ${pad(dateValue.getHours())}:${pad(dateValue.getMinutes())}:${pad(dateValue.getSeconds())}`;
       
       const payload = {
         name: form.name,
@@ -178,12 +171,13 @@ export default function EventsManagement() {
 
       setCreating(false);
       setEditing(false);
-      await loadData(page);
+      await loadData();
     } catch (error) {
+      console.error("Error al guardar evento:", error);
       toast.current?.show({
         severity: "error",
         summary: "Error",
-        detail: "Ocurrió un error al guardar el evento.",
+        detail: getApiErrorMessage(error, "Ocurrió un error al guardar el evento."),
       });
     } finally {
       setIsSubmitting(false);
@@ -201,16 +195,22 @@ export default function EventsManagement() {
         detail: "Evento eliminado correctamente.",
       });
       setDeleteConfirm(null);
-      await loadData(page);
+      await loadData();
     } catch (error) {
+      console.error("Error al eliminar evento:", error);
       toast.current?.show({
         severity: "error",
         summary: "Error",
-        detail: "Ocurrió un error al eliminar el evento.",
+        detail: getApiErrorMessage(error, "Ocurrió un error al eliminar el evento."),
       });
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const closeForm = () => {
+    setCreating(false);
+    setEditing(false);
   };
 
   const actionsTemplate = (rowData) => (
@@ -319,8 +319,8 @@ export default function EventsManagement() {
                   { label: 'Futuros', value: 'future' },
                   { label: 'Eliminados', value: 'deleted' }
                 ]}
-                onChange={(e) => {
-                  setStatusFilter(e.value);
+                onChange={(changeEvent) => {
+                  setStatusFilter(changeEvent.value);
                   setPage(1);
                 }}
                 placeholder="Filtrar por estado"
@@ -332,11 +332,11 @@ export default function EventsManagement() {
             { field: "name", header: "Nombre" },
             {
               header: "Inicio",
-              body: (row) => new Date(row.start_date).toLocaleString("es-ES"),
+              body: (row) => formatDateTime(row.start_date),
             },
             {
               header: "Fin",
-              body: (row) => new Date(row.end_date).toLocaleString("es-ES"),
+              body: (row) => formatDateTime(row.end_date),
             },
             { header: "Estado", body: statusTemplate },
             { header: "Asignaciones a cargo", body: assignmentsTemplate },
@@ -345,197 +345,31 @@ export default function EventsManagement() {
         />
       </div>
 
-      <Dialog blockScroll
-        header={creating ? "Nuevo Evento" : "Editar Evento"}
-        visible={creating || editing}
-        onHide={() => {
-          setCreating(false);
-          setEditing(false);
-        }}
-        style={{ width: "40rem" }}
-        contentClassName="pt-1"
-      >
-        <div className="grid p-fluid">
-          <div className="col-12 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="name" className="font-bold">
-                Nombre del Evento <span className="text-red-500">*</span>
-              </label>
-              <InputText
-                id="name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Ej: Recorrido Especial..."
-              />
-            </div>
-          </div>
+      <EventFormDialog
+        isCreating={creating}
+        isVisible={creating || editing}
+        form={form}
+        setForm={setForm}
+        assignments={assignments}
+        onLoadAssignments={loadAssignmentsIfNeeded}
+        onSave={handleSave}
+        onClose={closeForm}
+        isSubmitting={isSubmitting}
+      />
 
-          <div className="col-12 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="description" className="font-bold">
-                Descripción
-              </label>
-              <InputTextarea
-                id="description"
-                value={form.description}
-                onChange={(e) =>
-                  setForm({ ...form, description: e.target.value })
-                }
-                rows={3}
-                placeholder="Detalles adicionales o propósito del evento..."
-                autoResize
-              />
-            </div>
-          </div>
-
-          <div className="col-12 md:col-6 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="start_date" className="font-bold">
-                Fecha y Hora de Inicio <span className="text-red-500">*</span>
-              </label>
-              <Calendar
-                id="start_date"
-                value={form.start_date}
-                onChange={(e) => setForm({ ...form, start_date: e.value })}
-                showTime
-                hourFormat="24"
-                showIcon
-                placeholder="Seleccione fecha y hora"
-              />
-            </div>
-          </div>
-
-          <div className="col-12 md:col-6 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="end_date" className="font-bold">
-                Fecha y Hora de Fin <span className="text-red-500">*</span>
-              </label>
-              <Calendar
-                id="end_date"
-                value={form.end_date}
-                onChange={(e) => setForm({ ...form, end_date: e.value })}
-                showTime
-                hourFormat="24"
-                showIcon
-                placeholder="Seleccione fecha y hora"
-              />
-            </div>
-          </div>
-
-          <div className="col-12 mb-3">
-            <div className="flex flex-column gap-2">
-              <label htmlFor="assignment_ids" className="font-bold">
-                Conductores Asignados
-              </label>
-              <MultiSelect
-                id="assignment_ids"
-                value={form.assignment_ids || []}
-                options={(Array.isArray(assignments) ? assignments : [])
-                  .filter((a) => a != null)
-                  .map((a) => ({
-                    label: `${a?.user?.name || "Desconocido"} (${a?.vehicle?.plate || "Sin placa"})`,
-                    value: a?.id,
-                  }))}
-                onChange={(e) => setForm({ ...form, assignment_ids: e.value })}
-                placeholder="Seleccione los conductores para este evento"
-                display="chip"
-                className="w-full"
-                emptyMessage="No hay conductores activos disponibles"
-                onShow={() => loadAssignmentsIfNeeded()}
-                scrollHeight="150px"
-              />
-            </div>
-          </div>
-
-          <div className="col-12 flex justify-content-end align-items-center gap-3 mt-2">
-            <label htmlFor="is_active" className="font-bold mb-0">
-              {form.is_active ? "Evento Activo" : "Evento Inactivo"}
-            </label>
-            <InputSwitch
-              id="is_active"
-              checked={form.is_active}
-              onChange={(e) => setForm({ ...form, is_active: e.value })}
-            />
-          </div>
-        </div>
-        <div className="premium-modal-footer">
-          <Button
-            label="Cancelar"
-            onClick={() => {
-              setCreating(false);
-              setEditing(false);
-            }}
-            className="p-button-text"
-          />
-          <Button
-            label={creating ? "Crear" : "Guardar"}
-            onClick={handleSave}
-            loading={isSubmitting}
-            className="p-button-primary"
-          />
-        </div>
-      </Dialog>
-
-      <DetailModal
-        header="Detalles del Evento"
+      <EventDetailModal
         visible={viewing}
         onHide={() => setViewing(false)}
-        icon="pi pi-ticket"
-        title={selected?.name}
-        subtitle={`ID: #${selected?.id}`}
-      >
-        {selected && (
-          <>
-            <DetailField icon="pi pi-align-left" label="Descripción" value={selected.description} />
-            <DetailField
-              icon="pi pi-calendar-plus"
-              label="Inicio"
-              value={new Date(selected.start_date).toLocaleString("es-ES")}
-            />
-            <DetailField
-              icon="pi pi-calendar-minus"
-              label="Fin"
-              value={new Date(selected.end_date).toLocaleString("es-ES")}
-            />
-            <DetailField
-              icon="pi pi-users"
-              label="Conductores"
-              value={
-                selected.assignments
-                  ? selected.assignments.map((a) => a.user?.name).join(", ")
-                  : "Ninguno"
-              }
-            />
-            <DetailField icon="pi pi-info-circle" label="Estado" value={statusTemplate(selected)} />
-          </>
-        )}
-      </DetailModal>
+        selected={selected}
+        statusTemplate={statusTemplate}
+      />
 
-      <Dialog blockScroll
+      <EventDeleteDialog
         visible={!!deleteConfirm}
         onHide={() => setDeleteConfirm(null)}
-        header="Confirmar"
-        footer={
-          <div>
-            <Button
-              label="No"
-              icon="pi pi-times"
-              onClick={() => setDeleteConfirm(null)}
-              className="p-button-text"
-            />
-            <Button
-              label="Sí"
-              icon="pi pi-check"
-              onClick={handleDelete}
-              className="p-button-danger"
-              autoFocus
-              loading={isSubmitting}
-            />
-          </div>
-        }
-      >
-        <p>¿Estás seguro de que deseas eliminar este evento?</p>
-      </Dialog>
+        onConfirm={handleDelete}
+        isSubmitting={isSubmitting}
+      />
     </div>
   );
 }

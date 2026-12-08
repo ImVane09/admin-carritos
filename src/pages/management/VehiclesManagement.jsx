@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
 import { DetailModal, DetailField } from "../../components/ui/DetailModal";
 import { Button } from 'primereact/button';
@@ -15,6 +15,8 @@ import CustomDataTable from "../../components/ui/CustomDataTable";
 import ManagementActionButtons from "../../components/management/ManagementActionButtons";
 import { fetchVehicles, createVehicle, updateVehicle, deleteVehicle } from '../../services/adminService';
 
+import { getApiErrorMessage } from '../../utils/apiError';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
 const EMPTY_FORM = {
   id: null,
   brand: '',
@@ -25,59 +27,47 @@ const EMPTY_FORM = {
   status: 'active'
 };
 
+const INITIAL_VEHICLE_STATS = { total: 0, inactive: 0, maintenance: 0 };
+
+function parseVehicleStats(responsePayload) {
+  if (responsePayload?.total_registrados === undefined) return null;
+  return {
+    total: responsePayload.total_registrados,
+    inactive: responsePayload.total_inactivos,
+    maintenance: responsePayload.total_mantenimiento,
+  };
+}
+
 export default function VehiclesManagement() {
   const toast = useRef(null);
-  const [vehicles, setVehicles] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(null);
-  const [page, setPage] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ total: 0, inactive: 0, maintenance: 0 });
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(query);
-      setPage(1);
-    }, 500);
-    return () => clearTimeout(handler);
-  }, [query]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadData = async (pageNumber = page) => {
-    setLoading(true);
-    try {
-      const result = await fetchVehicles({ page: pageNumber, per_page: 10, search: debouncedQuery, status: statusFilter });
-      const dataArray = result?.data || [];
-      setVehicles(dataArray);
-      setTotalRecords(result?.total || 0);
-      if (result?.total_registrados !== undefined) {
-        setGlobalStats({
-          total: result.total_registrados,
-          inactive: result.total_inactivos,
-          maintenance: result.total_mantenimiento
-        });
-      }
-    } catch (err) {
-      console.error('Error al cargar vehículos:', err);
-      setVehicles([]);
-      setTotalRecords(0);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(page);
-  }, [page, debouncedQuery, statusFilter]);
+  const {
+    items: vehicles,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: query,
+    setSearchQuery: setQuery,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchVehicles,
+    filters: { status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar los vehículos.",
+    parseStats: parseVehicleStats,
+    initialStats: INITIAL_VEHICLE_STATS,
+  });
 
   const openCreate = () => {
     setForm(EMPTY_FORM);
@@ -140,7 +130,7 @@ export default function VehiclesManagement() {
       toast.current?.show({ 
         severity: 'error', 
         summary: 'Error', 
-        detail: err.response?.data?.message || err.response?.data?.error || 'Error al guardar vehículo.' 
+        detail: getApiErrorMessage(err, 'Error al guardar vehículo.') 
       });
     } finally {
       setIsSubmitting(false);
@@ -161,7 +151,7 @@ export default function VehiclesManagement() {
       toast.current?.show({ 
         severity: 'error', 
         summary: 'Error', 
-        detail: err.response?.data?.message || 'No se pudo eliminar el vehículo.' 
+        detail: getApiErrorMessage(err, 'No se pudo eliminar el vehículo.') 
       });
     } finally {
       setIsSubmitting(false);
@@ -249,7 +239,7 @@ export default function VehiclesManagement() {
             ]} 
             optionLabel="label"
             optionValue="value"
-            onChange={(e) => { setStatusFilter(e.value); setPage(1); }} 
+            onChange={(changeEvent) => { setStatusFilter(changeEvent.value); setPage(1); }} 
             placeholder="Filtrar por estado" 
           />
         }
@@ -373,7 +363,7 @@ export default function VehiclesManagement() {
                       { label: 'Inactivo', value: 'inactive' },
                       { label: 'En Mantenimiento', value: 'maintenance' }
                     ]}
-                    onChange={(e) => setForm({ ...form, status: e.value })} 
+                    onChange={(changeEvent) => setForm({ ...form, status: changeEvent.value })} 
                     className="w-full"
                     placeholder="Selecciona un estado"
                   />

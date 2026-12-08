@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import CustomDataTable from "../../components/ui/CustomDataTable";
 import ManagementPageHeader from "../../components/management/ManagementPageHeader";
 import { Button } from 'primereact/button';
@@ -11,50 +11,47 @@ import { InputTextarea } from 'primereact/inputtextarea';
 import StatCardPremium from '../../components/StatCardPremium';
 
 
+import { getApiErrorMessage } from '../../utils/apiError';
+import { formatDateOnly, formatTimeOnly } from '../../utils/dateUtils';
+import { usePaginatedList } from '../../hooks/usePaginatedList';
+const COMPLAINTS_PAGE_SIZE = 10;
+const INITIAL_COMPLAINT_STATS = { pending: 0, resolved: 0, dismissed: 0, total: 0 };
+
+function parseComplaintStats(responsePayload) {
+  if (responsePayload?.total_pending === undefined) return null;
+  return {
+    pending: responsePayload.total_pending || 0,
+    resolved: responsePayload.total_resolved || 0,
+    dismissed: responsePayload.total_dismissed || 0,
+    total: responsePayload.total_registrados || 0,
+  };
+}
+
 export default function ComplaintsManagement() {
   const toast = useRef(null);
-  const [complaints, setComplaints] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState(null);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [globalStats, setGlobalStats] = useState({ pending: 0, resolved: 0, dismissed: 0, total: 0 });
-  const [page, setPage] = useState(1);
-  const [globalFilterValue, setGlobalFilterValue] = useState("");
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const rows = 10;
 
-  useEffect(() => {
-    loadComplaints();
-  }, [page, statusFilter, globalFilterValue]);
-
-  const loadComplaints = async () => {
-    setLoading(true);
-    try {
-      const result = await fetchComplaints({ search: globalFilterValue, page, per_page: rows, status: statusFilter });
-      
-      setComplaints(result.data || []);
-      setTotalRecords(result.total || 0);
-      
-      if (result.total_pending !== undefined) {
-        setGlobalStats({
-          pending: result.total_pending || 0,
-          resolved: result.total_resolved || 0,
-          dismissed: result.total_dismissed || 0,
-          total: result.total_registrados || 0
-        });
-      }
-    } catch (err) {
-      console.error(err);
-      toast.current?.show({
-        severity: 'error',
-        summary: 'Error',
-        detail: 'No se pudieron cargar las quejas.'
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {
+    items: complaints,
+    totalRecords,
+    loading,
+    globalStats,
+    page,
+    setPage,
+    searchQuery: globalFilterValue,
+    setSearchQuery: setGlobalFilterValue,
+    reload: loadData,
+  } = usePaginatedList({
+    fetchPage: fetchComplaints,
+    filters: { status: statusFilter },
+    toastRef: toast,
+    loadErrorMessage: "No se pudieron cargar las quejas.",
+    pageSize: COMPLAINTS_PAGE_SIZE,
+    parseStats: parseComplaintStats,
+    initialStats: INITIAL_COMPLAINT_STATS,
+  });
 
   const handleSaveStatus = async () => {
     if (!selectedComplaint) return;
@@ -63,10 +60,10 @@ export default function ComplaintsManagement() {
       await updateComplaintStatus(selectedComplaint.id, selectedComplaint.status);
       toast.current?.show({ severity: 'success', summary: 'Éxito', detail: 'Estado actualizado' });
       setSelectedComplaint(null);
-      loadComplaints();
+      loadData();
     } catch (err) {
       console.error(err);
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'No se pudo actualizar el estado' });
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: getApiErrorMessage(err, 'No se pudo actualizar el estado') });
     } finally {
       setIsSubmitting(false);
     }
@@ -120,8 +117,7 @@ export default function ComplaintsManagement() {
 
   const dateBodyTemplate = (rowData) => {
     if (!rowData.created_at) return '-';
-    const date = new Date(rowData.created_at);
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return `${formatDateOnly(rowData.created_at)} ${formatTimeOnly(rowData.created_at)}`;
   };
 
   return (
@@ -153,7 +149,7 @@ export default function ComplaintsManagement() {
           loading={loading}
           page={page}
           totalRecords={totalRecords}
-          rows={rows}
+          rows={COMPLAINTS_PAGE_SIZE}
           onPageChange={setPage}
           title="Lista de Quejas"
           globalFilter={globalFilterValue}
@@ -170,7 +166,7 @@ export default function ComplaintsManagement() {
                 ]} 
                 optionLabel="label"
                 optionValue="value"
-                onChange={(e) => { setStatusFilter(e.value); setPage(1); }} 
+                onChange={(changeEvent) => { setStatusFilter(changeEvent.value); setPage(1); }} 
                 placeholder="Filtrar por estado" 
               />
             </div>
@@ -250,7 +246,7 @@ export default function ComplaintsManagement() {
                   { label: 'Resuelta', value: 'resolved' },
                   { label: 'Desestimada', value: 'dismissed' }
                 ]}
-                onChange={(e) => setSelectedComplaint(prev => ({ ...prev, status: e.value }))}
+                onChange={(changeEvent) => setSelectedComplaint(prev => ({ ...prev, status: changeEvent.value }))}
                 optionLabel="label"
                 placeholder="Seleccionar Estado"
               />

@@ -1,16 +1,32 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import { api } from '../config/api';
 
 window.Pusher = Pusher;
 
+const BROADCAST_AUTH_PATH = '/broadcasting/auth';
+
+/**
+ * Autoriza canales privados usando el cliente axios compartido: así cada solicitud lee el token
+ * vigente de localStorage y el refresco de token no obliga a recrear la conexión WebSocket.
+ */
+function authorizeChannel({ socketId, channelName }, callback) {
+  api
+    .post(BROADCAST_AUTH_PATH, { socket_id: socketId, channel_name: channelName })
+    .then((response) => callback(null, response.data))
+    .catch((error) => {
+      console.error(`Error al autorizar el canal ${channelName}:`, error);
+      callback(error, null);
+    });
+}
+
 /**
  * Crea e inicializa una instancia de Laravel Echo configurada para Reverb
- * @param {string} token - Token de autenticación del administrador
  * @returns {Echo} Instancia de Laravel Echo
  */
-export const createEcho = (token) => {
+export const createEcho = () => {
   const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-  
+
   // Extraer el host (ej. '192.168.1.2' de 'http://192.168.1.2:8000/api')
   let host = 'localhost';
   try {
@@ -31,12 +47,6 @@ export const createEcho = (token) => {
     wssPort: reverbPort,
     forceTLS,
     enabledTransports: ['ws', 'wss'],
-    authEndpoint: `${apiBaseUrl}/broadcasting/auth`,
-    auth: {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-    },
+    channelAuthorization: { customHandler: authorizeChannel },
   });
 };
