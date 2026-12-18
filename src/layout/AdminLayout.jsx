@@ -7,6 +7,7 @@ import { approveDriverDisconnect, rejectDriverDisconnect } from '../services/adm
 import { useAuth } from '../context/AuthContext';
 import { ADMIN_MENU_ITEMS } from '../config/menuItems';
 import { userHasPermission } from '../utils/permissions';
+import { ULEAM_HORIZONTAL_LOGO, ULEAM_LOGO_ALT_TEXT } from '../assets/branding/brandingAssets';
 
 const MANAGE_DISCONNECTS_PERMISSION = 'manage_disconnects';
 const ADMIN_NOTIFICATIONS_CHANNEL = 'admin.notifications';
@@ -105,23 +106,7 @@ export default function AdminLayout() {
       <Toast ref={toast} position="top-right" />
       <aside className="sidebar">
         <Link to="/" className="brand">
-          <div className="brand-icon-wrapper" style={{
-            width: '2.5rem',
-            height: '2.5rem',
-            borderRadius: '0.75rem',
-            background: 'linear-gradient(135deg, #144985 0%, #1E88E5 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            boxShadow: '0 4px 12px rgba(20, 73, 133, 0.25)'
-          }}>
-            <i className="pi pi-car" style={{ fontSize: '1.25rem' }} />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--primary-main)', lineHeight: '1.2', letterSpacing: '-0.3px' }}>CARRITOS</span>
-            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary-light)', letterSpacing: '1px', textTransform: 'uppercase' }}>ADMINISTRADOR</span>
-          </div>
+          <img src={ULEAM_HORIZONTAL_LOGO} alt={ULEAM_LOGO_ALT_TEXT} className="sidebar-institution-logo" />
         </Link>
 
         <nav className="menu">
@@ -143,8 +128,8 @@ export default function AdminLayout() {
                       color: 'var(--primary-main)', 
                       letterSpacing: '1.2px', 
                       textTransform: 'uppercase',
-                      marginTop: '1.5rem',
-                      marginBottom: '0.5rem',
+                      marginTop: '0.6rem',
+                      marginBottom: '0.2rem',
                       paddingLeft: '0.85rem',
                       display: 'flex',
                       alignItems: 'center',
@@ -168,8 +153,8 @@ export default function AdminLayout() {
                     color: 'var(--text-tertiary)', 
                     letterSpacing: '1.2px', 
                     textTransform: 'uppercase',
-                    marginTop: idx > 0 ? '1.25rem' : '0.25rem',
-                    marginBottom: '0.4rem',
+                    marginTop: idx > 0 ? '0.6rem' : '0',
+                    marginBottom: '0.2rem',
                     paddingLeft: '0.85rem'
                   }}
                 >
