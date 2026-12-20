@@ -322,14 +322,14 @@ const NOT_RECORDED_TEXT = "Sin registro";
  * Vehicle stored on the trip when it was accepted; older trips have none.
  */
 function TripVehicleSection({ vehicleRecord }) {
-  const vehicleModel = vehicleRecord ? [vehicleRecord.brand, vehicleRecord.model].filter(Boolean).join(" ") : "";
+  const vehicleModel = vehicleRecord ? [vehicleRecord.model, vehicleRecord.serial_number].filter(Boolean).join(" · ") : "";
 
   return (
     <div style={SECTION_CARD_STYLE}>
       <strong style={SECTION_TITLE_STYLE}>Vehículo</strong>
       {vehicleRecord ? (
         <div>
-          <span style={{ fontWeight: 600, display: "block" }}>{vehicleRecord.plate}</span>
+          <span style={{ fontWeight: 600, display: "block" }}>{vehicleRecord.name}</span>
           <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{vehicleModel}</span>
         </div>
       ) : (

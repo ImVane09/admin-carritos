@@ -37,6 +37,7 @@ export default function DriversManagement() {
     name: "",
     email: "",
     password: "",
+    phone: "",
     is_active: true,
   });
 
@@ -111,6 +112,7 @@ export default function DriversManagement() {
         name: editForm.name,
         email: editForm.email,
         is_active: editForm.is_active,
+        phone: editForm.phone?.trim() || null,
       };
       if (editForm.password?.trim()) {
         payload.password = editForm.password.trim();
@@ -167,7 +169,7 @@ export default function DriversManagement() {
 
   const handleCreate = () => {
     setCreating(true);
-    setCreateForm({ name: "", email: "", password: "", is_active: true });
+    setCreateForm({ name: "", email: "", password: "", phone: "", is_active: true });
   };
 
   const handleCreateSave = async () => {
@@ -199,6 +201,7 @@ export default function DriversManagement() {
         email: createForm.email.trim(),
         password: createForm.password.trim(),
         is_active: createForm.is_active,
+        phone: createForm.phone?.trim() || null,
       });
 
       setCreating(false);

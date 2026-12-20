@@ -155,8 +155,8 @@ export default function DashboardSidePanel({
                           marginBottom: "0.25rem",
                         }}
                       >
-                        <i className="pi pi-car" /> {driver.vehicle.brand}{" "}
-                        ({driver.vehicle.plate})
+                        <i className="pi pi-car" /> {driver.vehicle.name}{" "}
+                        ({driver.vehicle.serial_number})
                       </span>
                     )}
                     <span className="driver-subtext">

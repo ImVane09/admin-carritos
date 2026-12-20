@@ -268,6 +268,24 @@ export default function DriverModals({
             
             <div className="col-12 mb-3">
               <div className="flex flex-column gap-2">
+                <label htmlFor="phone" className="font-bold">
+                  Teléfono
+                </label>
+                <InputText
+                  id="phone"
+                  type="tel"
+                  value={editForm.phone || ""}
+                  onChange={(changeEvent) =>
+                    setEditForm({ ...editForm, phone: changeEvent.target.value })
+                  }
+                  className="w-full"
+                  placeholder="Número de celular"
+                />
+              </div>
+            </div>
+
+            <div className="col-12 mb-3">
+              <div className="flex flex-column gap-2">
                 <label htmlFor="password" className="font-bold">
                   Nueva Contraseña (Opcional)
                 </label>
@@ -443,6 +461,24 @@ export default function DriverModals({
             </div>
           </div>
           
+          <div className="col-12 mb-3">
+            <div className="flex flex-column gap-2">
+              <label htmlFor="createPhone" className="font-bold">
+                Teléfono
+              </label>
+              <InputText
+                id="createPhone"
+                type="tel"
+                value={createForm.phone || ""}
+                onChange={(changeEvent) =>
+                  setCreateForm({ ...createForm, phone: changeEvent.target.value })
+                }
+                className="w-full"
+                placeholder="Número de celular"
+              />
+            </div>
+          </div>
+
           <div className="col-12 mb-3">
             <div className="flex flex-column gap-2">
               <label htmlFor="createPassword" className="font-bold">

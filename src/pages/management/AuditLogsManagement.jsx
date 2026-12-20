@@ -66,6 +66,7 @@ function resultClass(result) {
 const VALUE_LABELS = {
   name: 'Nombre',
   description: 'Descripción',
+  serial_number: 'Serie',
   plate: 'Placa',
   brand: 'Marca',
   model: 'Modelo',

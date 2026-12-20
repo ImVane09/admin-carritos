@@ -19,11 +19,11 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { usePaginatedList } from '../../hooks/usePaginatedList';
 const EMPTY_FORM = {
   id: null,
-  brand: '',
+  name: '',
   model: '',
-  plate: '',
+  serial_number: '',
   color: '',
-  capacity: 4,
+  capacity: 3,
   status: 'active'
 };
 
@@ -78,9 +78,9 @@ export default function VehiclesManagement() {
   const openEdit = (vehicle) => {
     setForm({
       id: vehicle.id,
-      brand: vehicle.brand || '',
+      name: vehicle.name || '',
       model: vehicle.model || '',
-      plate: vehicle.plate,
+      serial_number: vehicle.serial_number || '',
       color: vehicle.color,
       capacity: vehicle.capacity,
       status: vehicle.status || 'active'
@@ -96,7 +96,7 @@ export default function VehiclesManagement() {
   };
 
   const handleSave = async () => {
-    if (!form.brand.trim() || !form.model.trim() || !form.plate.trim() || !form.color.trim() || !form.capacity) {
+    if (!form.name.trim() || !form.model.trim() || !form.serial_number.trim() || !form.color.trim() || !form.capacity) {
       toast.current?.show({
         severity: 'warn',
         summary: 'Datos incompletos',
@@ -108,9 +108,9 @@ export default function VehiclesManagement() {
     setIsSubmitting(true);
     try {
       const payload = {
-        brand: form.brand.trim(),
+        name: form.name.trim(),
         model: form.model.trim(),
-        plate: form.plate.trim().toUpperCase(),
+        serial_number: form.serial_number.trim().toUpperCase(),
         color: form.color.trim(),
         capacity: parseInt(form.capacity, 10),
         status: form.status
@@ -201,11 +201,11 @@ export default function VehiclesManagement() {
       <CustomDataTable
         value={vehicles}
         columns={[
-          { field: "plate", header: "Placas", body: (row) => <span style={{ fontWeight: 'bold' }}>{row.plate}</span> },
-          { field: "brand", header: "Marca" },
+          { field: "name", header: "Nombre", body: (row) => <span style={{ fontWeight: 'bold' }}>{row.name}</span> },
+          { field: "serial_number", header: "Serie" },
           { field: "model", header: "Modelo" },
           { field: "color", header: "Color" },
-          { field: "capacity", header: "Capacidad", body: (row) => `${row.capacity} pax` },
+          { field: "capacity", header: "Pasajeros", body: (row) => `${row.capacity} pax` },
           { header: "Estado", body: (row) => {
               if (row.deleted_at) return <span className="status-badge status-danger">Eliminado</span>;
               const statusLabels = {
@@ -226,7 +226,7 @@ export default function VehiclesManagement() {
         title={`Lista de Vehículos (${totalRecords})`}
         globalFilter={query}
         setGlobalFilter={setQuery}
-        searchPlaceholder="Buscar por placas o modelo"
+        searchPlaceholder="Buscar por nombre, serie o modelo"
         headerElements={
           <Dropdown 
             value={statusFilter} 
@@ -250,15 +250,18 @@ export default function VehiclesManagement() {
           visible={!!selected}
           onHide={() => setSelected(null)}
           icon="pi pi-car"
-          title={`${selected?.brand} ${selected?.model}`}
-          subtitle={`Placas: ${selected?.plate}`}
+          title={selected?.name}
+          subtitle={`Serie: ${selected?.serial_number}`}
         >
           {selected && (
             <>
+              <DetailField icon="pi pi-tag" label="Modelo">
+                {selected.model}
+              </DetailField>
               <DetailField icon="pi pi-palette" label="Color">
                 {selected.color}
               </DetailField>
-              <DetailField icon="pi pi-users" label="Capacidad">
+              <DetailField icon="pi pi-users" label="Pasajeros (sin contar al conductor)">
                 {selected.capacity} pasajeros
               </DetailField>
               <DetailField icon="pi pi-info-circle" label="Estado">
@@ -283,28 +286,30 @@ export default function VehiclesManagement() {
           onHide={closeForm}
         >
           <div className="grid p-fluid pt-3">
-            <div className="col-12 mb-3">
+            <div className="col-12 md:col-6 mb-3">
               <div className="flex flex-column gap-2">
-                <label htmlFor="vehicle-plate" className="font-bold">Placas</label>
+                <label htmlFor="vehicle-name" className="font-bold">Nombre</label>
                 <InputText
-                  id="vehicle-plate"
-                  value={form.plate}
-                  onChange={(event) => setForm({ ...form, plate: event.target.value.toUpperCase() })}
+                  id="vehicle-name"
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
                   className="w-full"
-                  placeholder="Ej: ABC-1234"
+                  maxLength={50}
+                  placeholder="Ej: Umiña"
                 />
               </div>
             </div>
 
             <div className="col-12 md:col-6 mb-3">
               <div className="flex flex-column gap-2">
-                <label htmlFor="vehicle-brand" className="font-bold">Marca</label>
+                <label htmlFor="vehicle-serial" className="font-bold">Serie</label>
                 <InputText
-                  id="vehicle-brand"
-                  value={form.brand}
-                  onChange={(event) => setForm({ ...form, brand: event.target.value })}
+                  id="vehicle-serial"
+                  value={form.serial_number}
+                  onChange={(event) => setForm({ ...form, serial_number: event.target.value.toUpperCase() })}
                   className="w-full"
-                  placeholder="Ej: Toyota"
+                  maxLength={20}
+                  placeholder="Ej: ABC-1234"
                 />
               </div>
             </div>
@@ -317,7 +322,7 @@ export default function VehiclesManagement() {
                   value={form.model}
                   onChange={(event) => setForm({ ...form, model: event.target.value })}
                   className="w-full"
-                  placeholder="Ej: Corolla"
+                  placeholder="Ej: ECOMOVE"
                 />
               </div>
             </div>
@@ -337,7 +342,7 @@ export default function VehiclesManagement() {
 
             <div className="col-12 md:col-6 mb-3">
               <div className="flex flex-column gap-2">
-                <label htmlFor="vehicle-capacity" className="font-bold">Capacidad (Pasajeros)</label>
+                <label htmlFor="vehicle-capacity" className="font-bold">Pasajeros (sin contar al conductor)</label>
                 <InputText
                   id="vehicle-capacity"
                   type="number"
@@ -346,7 +351,7 @@ export default function VehiclesManagement() {
                   value={form.capacity}
                   onChange={(event) => setForm({ ...form, capacity: event.target.value })}
                   className="w-full"
-                  placeholder="Ej: 4"
+                  placeholder="Ej: 3"
                 />
               </div>
             </div>

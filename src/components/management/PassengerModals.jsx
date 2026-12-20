@@ -159,6 +159,19 @@ export default function PassengerModals({
                 />
               </div>
             </div>
+
+            <div className="col-12 mb-3">
+              <div className="flex align-items-center justify-content-between">
+                <label htmlFor="can_contact_driver" className="font-bold">
+                  Puede contactar al conductor
+                </label>
+                <InputSwitch
+                  id="can_contact_driver"
+                  checked={editForm.can_contact_driver || false}
+                  onChange={(changeEvent) => setEditForm({ ...editForm, can_contact_driver: changeEvent.value })}
+                />
+              </div>
+            </div>
           </div>
           <div className="premium-modal-footer">
             <Button label="Cancelar" onClick={() => setEditing(null)} className="p-button-text" />
@@ -302,6 +315,19 @@ export default function PassengerModals({
             />
           </div>
         </div>
+
+          <div className="col-12 mb-3">
+            <div className="flex align-items-center justify-content-between">
+              <label htmlFor="createContact" className="font-bold">
+                Puede contactar al conductor
+              </label>
+              <InputSwitch
+                id="createContact"
+                checked={createForm.can_contact_driver || false}
+                onChange={(changeEvent) => setCreateForm({ ...createForm, can_contact_driver: changeEvent.value })}
+              />
+            </div>
+          </div>
       </div>
       <div className="premium-modal-footer">
         <Button label="Cancelar" onClick={() => setCreating(false)} className="p-button-text" />

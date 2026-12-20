@@ -13,7 +13,7 @@ function buildAssignmentOptions(assignments) {
   return (Array.isArray(assignments) ? assignments : [])
     .filter((assignment) => assignment != null)
     .map((assignment) => ({
-      label: `${assignment?.user?.name || "Desconocido"} (${assignment?.vehicle?.plate || "Sin placa"})`,
+      label: `${assignment?.user?.name || "Desconocido"} (${assignment?.vehicle?.name || "Sin vehículo"})`,
       value: assignment?.id,
     }));
 }

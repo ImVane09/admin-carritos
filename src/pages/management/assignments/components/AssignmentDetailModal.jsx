@@ -11,7 +11,7 @@ function AssignmentStatusBadge({ assignment }) {
 }
 
 function describeVehicle(vehicle) {
-  return vehicle ? `${vehicle.brand} ${vehicle.model} - ${vehicle.plate}` : "Desconocido";
+  return vehicle ? `${vehicle.name} - ${vehicle.serial_number}` : "Desconocido";
 }
 
 function describeShift(shift) {

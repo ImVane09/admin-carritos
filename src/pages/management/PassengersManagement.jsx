@@ -20,7 +20,7 @@ export default function PassengersManagement() {
   const [editForm, setEditForm] = useState({});
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [creating, setCreating] = useState(false);
-  const [createForm, setCreateForm] = useState({ name: '', email: '', password: '', is_active: true });
+  const [createForm, setCreateForm] = useState({ name: '', email: '', password: '', is_active: true, can_contact_driver: false });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -69,6 +69,7 @@ export default function PassengersManagement() {
         name: editForm.name,
         email: editForm.email,
         is_active: editForm.is_active,
+        can_contact_driver: editForm.can_contact_driver,
       };
       if (editForm.password?.trim()) {
         payload.password = editForm.password.trim();
@@ -109,7 +110,7 @@ export default function PassengersManagement() {
 
   const handleCreate = () => {
     setCreating(true);
-    setCreateForm({ name: '', email: '', password: '', is_active: true });
+    setCreateForm({ name: '', email: '', password: '', is_active: true, can_contact_driver: false });
   };
 
   const handleCreateSave = async () => {
@@ -129,6 +130,7 @@ export default function PassengersManagement() {
         email: createForm.email,
         password: createForm.password,
         is_active: createForm.is_active,
+        can_contact_driver: createForm.can_contact_driver,
       });
 
       setCreating(false);

@@ -7,7 +7,7 @@ const DIALOG_WIDTH = "32rem";
 const TIME_PREFIX_LENGTH = 5;
 
 const renderDriver = (driver) => driver.name;
-const renderVehicle = (vehicle) => `${vehicle.brand} ${vehicle.model} - ${vehicle.plate}`;
+const renderVehicle = (vehicle) => `${vehicle.name} - ${vehicle.serial_number}`;
 const renderShift = (shift) =>
   `${shift.name} (${shift.start_time?.slice(0, TIME_PREFIX_LENGTH)} - ${shift.end_time?.slice(0, TIME_PREFIX_LENGTH)})`;
 
@@ -53,7 +53,7 @@ export default function AssignmentFormDialog({
           onChange={(vehicleId) => updateField("vehicle_id", vehicleId)}
           selectedRecord={form.selectedVehicle}
           renderOption={renderVehicle}
-          optionLabel="brand"
+          optionLabel="name"
           placeholder="Selecciona el vehículo a asignar"
         />
         <InfiniteDropdownField

@@ -155,7 +155,7 @@ export default function AssignmentsManagement() {
   };
 
   const vehicleBody = (rowData) => {
-    return rowData.vehicle ? `${rowData.vehicle.brand} ${rowData.vehicle.model} (${rowData.vehicle.plate})` : 'Sin Vehículo';
+    return rowData.vehicle ? `${rowData.vehicle.name} (${rowData.vehicle.serial_number})` : 'Sin Vehículo';
   };
 
   const shiftBody = (rowData) => {

@@ -196,6 +196,13 @@ export default function ComplaintsManagement() {
               <InputTextarea value={selectedComplaint.description || ''} readOnly rows={4} autoResize />
             </div>
             
+            {selectedComplaint.vehicle && (
+              <div className="field">
+                <label className="font-bold">Vehículo</label>
+                <InputText value={`${selectedComplaint.vehicle.name} ${selectedComplaint.vehicle.model} (${selectedComplaint.vehicle.color}) - ${selectedComplaint.vehicle.serial_number}`} readOnly />
+              </div>
+            )}
+
             {selectedComplaint.trip && (
               <>
                 <div className="surface-border border-top-1 my-3"></div>
@@ -228,7 +235,7 @@ export default function ComplaintsManagement() {
                       <div>
                         <div className="font-bold">Vehículo</div>
                         <div className="text-sm text-color-secondary">
-                          {selectedComplaint.trip.driver.assignment.vehicle.brand} ({selectedComplaint.trip.driver.assignment.vehicle.color}) - <span className="font-bold">{selectedComplaint.trip.driver.assignment.vehicle.plate}</span>
+                          {selectedComplaint.trip.driver.assignment.vehicle.name} ({selectedComplaint.trip.driver.assignment.vehicle.color}) - <span className="font-bold">{selectedComplaint.trip.driver.assignment.vehicle.serial_number}</span>
                         </div>
                       </div>
                     </div>
